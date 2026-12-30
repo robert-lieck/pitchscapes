@@ -1,7 +1,8 @@
 import warnings
 
 import numpy as np
-import matplotlib.pyplot as plt
+from scapeplot.geometry import cells, centers, windows
+from scapeplot.mpl import hide_axes as axis_set_invisible
 
 from .scapes import PitchScape
 
@@ -22,26 +23,6 @@ def random_batch_ids(n_data, n_batches):
     np.random.shuffle(batch_ids)
     batch_ids %= n_batches
     return batch_ids
-
-
-def axis_set_invisible(ax, splines=False, ticks=(), patch=False, x=False, y=False):
-    if x:
-        ax.get_xaxis().set_visible(False)
-    if y:
-        ax.get_yaxis().set_visible(False)
-    if splines:
-        plt.setp(ax.spines.values(), visible=False)
-    if ticks:
-        if 'left' in ticks or 'all' in ticks:
-            ax.tick_params(left=False, labelleft=False)
-        if 'right' in ticks or 'all' in ticks:
-            ax.tick_params(right=False, labelright=False)
-        if 'top' in ticks or 'all' in ticks:
-            ax.tick_params(top=False, labeltop=False)
-        if 'bottom' in ticks or 'all' in ticks:
-            ax.tick_params(bottom=False, labelbottom=False)
-    if patch:
-        ax.patch.set_visible(False)
 
 
 def start_end_to_center_width(start, end):
@@ -222,38 +203,12 @@ def coords_from_times(times,
     :return: If only one of [start_end_idx, start_end_time, center_width, coords] is true, return the corresponding
     array, otherwise return a tuple of the requested arrays (in this order).
     """
-    start_end_idx_list = []
-    start_end_time_list = []
-    center_width_list = []
-    coord_list = []
-    for start_idx, start in enumerate(times):
-        for end_idx, end in enumerate(times):
-            # only process valid, non-zero size windows
-            if start_idx < end_idx:
-                # get start/end index
-                if start_end_idx:
-                    start_end_idx_list.append([start_idx, end_idx])
-                # get start/end time
-                if start_end_time:
-                    start_end_time_list.append([start, end])
-                # get center/width
-                if center_width:
-                    center_width_list.append(start_end_to_center_width(start, end))
-                # get coordinates
-                if coords:
-                    coo = [tuple(start_end_to_center_width(start, times[end_idx - 1])),
-                           tuple(start_end_to_center_width(start, end)),
-                           tuple(start_end_to_center_width(times[start_idx + 1], end))]
-                    if end_idx - start_idx > 1:
-                        coo.append(tuple(start_end_to_center_width(times[start_idx + 1], times[end_idx - 1])))
-                    else:
-                        coo.append((np.nan, np.nan))
-                    coord_list.append(tuple(coo))
-    start_end_idx_list = np.array(start_end_idx_list)
-    # initialise as floats to allow for inplace division later
-    start_end_time_list = np.array(start_end_time_list, dtype=float)
-    center_width_list = np.array(center_width_list, dtype=float)
-    coord_list = np.array(coord_list, dtype=float)
+    times = np.array(list(times), dtype=float)
+    n = len(times) - 1
+    start_end_idx_list = np.column_stack(windows(n, order="start_end"))
+    start_end_time_list = times[start_end_idx_list]
+    center_width_list = centers(n, times, order="start_end")
+    coord_list = cells(n, times, order="start_end")
     # remove offset
     min_time = np.min(times)
     max_time = np.max(times)

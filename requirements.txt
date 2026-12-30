@@ -3,3 +3,4 @@ matplotlib
 scipy
 mido
 music21
+scapeplot

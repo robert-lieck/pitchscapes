@@ -14,7 +14,7 @@ jobs:
     - uses: actions/setup-python@v5
       with:
         python-version: "3.12"
-    - run: pip install pytest -e .
+    - run: pip install pytest -e ./scapeplot -e .
     - run: |
         if python -c "import torch"; then exit 1; fi
         python -m pytest
@@ -26,6 +26,17 @@ jobs:
     - uses: actions/setup-python@v5
       with:
         python-version: "3.12"
-    - run: pip install pytest -e . -e ./clustering
+    - run: pip install pytest -e ./scapeplot -e . -e ./clustering
     - run: python -m pytest
       working-directory: clustering
+
+  scapeplot:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - run: pip install pytest -e "./scapeplot[plotly]"
+    - run: python -m pytest
+      working-directory: scapeplot

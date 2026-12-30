@@ -29,7 +29,7 @@ Python library to compute pitch scapes for music analysis. The implemented metho
 
 ## Installation
 
-`pip install pitchscapes` installs everything for reading pieces, computing pitch scapes, finding keys and plotting. The clustering model from the paper is in the separate `pitchscapes-clustering` package (see the [clustering](./clustering) folder), which requires PyTorch.
+`pip install pitchscapes` installs everything for reading pieces, computing pitch scapes, finding keys and plotting. The clustering model from the paper is in the separate `pitchscapes-clustering` package (see the [clustering](./clustering) folder), which requires PyTorch. The general functions for drawing scape plots are in the `scapeplot` package (see the [scapeplot](./scapeplot) folder); until it is published, install it first with `pip install ./scapeplot`.
 
 ## Getting Started
 
