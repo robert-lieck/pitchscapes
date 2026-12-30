@@ -2,7 +2,7 @@
 Compare clustering results against stored reference data to make sure that refactoring does not change them.
 
 The reference data in reference/clustering.npz was generated with version 0.2.0 of pitchscapes. Only regenerate it if
-results are supposed to change, by running this module as a script (`python -m tests.test_reference_clustering`).
+results are supposed to change, by running this module as a script (`python -m tests.test_reference`).
 """
 from pathlib import Path
 from unittest import TestCase
@@ -13,8 +13,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 from numpy.testing import assert_allclose
 
-import pitchscapes.plotting as pt
-from pitchscapes import PitchScape, PitchScapeMixtureModel
+from pitchscapes import PitchScape
+from pitchscapes_clustering import PitchScapeMixtureModel
+import pitchscapes_clustering.plotting as pt
 
 REFERENCE_FILE = Path(__file__).parent / 'reference' / 'clustering.npz'
 

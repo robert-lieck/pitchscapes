@@ -52,9 +52,11 @@ pt.pitch_scape_plots(scape=scape_LvB, n_samples=30)
 
 # %%
 # Now, for a quick start, let's train a mixture model with two clusters on these pieces. This can take a minute – in
-# the background there are 2904 variables being optimised.
+# the background there are 2904 variables being optimised. The model is part of the separate `pitchscapes-clustering`
+# package, which has to be installed for this.
 
-from pitchscapes import PitchScapeMixtureModel
+from pitchscapes_clustering import PitchScapeMixtureModel
+import pitchscapes_clustering.plotting as cpt
 
 model = PitchScapeMixtureModel(n_clusters=2)
 model.set_data(scapes=[scape_JSB, scape_LvB], n_samples=20)
@@ -235,12 +237,12 @@ fig.tight_layout()
 #
 # **Note:** The best parameter set (with smallest loss) is remembered and restored after the optimisation.
 
-pt.plot_loss(model.loss)
+cpt.plot_loss(model.loss)
 
 # %%
 # We can also look at the assignments, first separated by cluster:
 
-pt.plot_cluster_assignments(model.assignments())
+cpt.plot_cluster_assignments(model.assignments())
 
 # %%
 # The marginal on the right indicates the probability of a piece being assigned to the specific cluster, the
@@ -248,7 +250,7 @@ pt.plot_cluster_assignments(model.assignments())
 # pieces are correctly assigned to the two clusters. Also the transposition was correctly inferred – you can check
 # with the key-scape plots above. We can also look at the assignment separated by pieces:
 
-pt.plot_piece_assignments(model.assignments())
+cpt.plot_piece_assignments(model.assignments())
 
 # %%
 # Progressive and Hierarchical Clustering
@@ -264,7 +266,7 @@ model = PitchScapeMixtureModel(n_clusters=1,  # one cluster
                                n_width=1)     # low vertical resolution
 model.set_data(scapes=data, n_samples=10)  # low number of samples, which is enough for the low resolution
 model.optimize(progress=False)
-pt.plot_loss(model.loss)
+cpt.plot_loss(model.loss)
 pt.key_scape_plot(model.cluster(0), 10, size=5)
 
 # %%
@@ -275,7 +277,7 @@ pt.key_scape_plot(model.cluster(0), 10, size=5)
 model = model.new(n_center=3, n_width=3)
 model.set_data(scapes=data, n_samples=30)  # more samples for higher resolution
 model.optimize(progress=False)
-pt.plot_loss(model.loss)
+cpt.plot_loss(model.loss)
 pt.key_scape_plot(model.cluster(0), 30, size=5)
 
 # %%
@@ -284,7 +286,7 @@ pt.key_scape_plot(model.cluster(0), 30, size=5)
 model = model.new(clone=[2])  # the one and only cluster is cloned twice
 model.set_data(scapes=data, n_samples=30)
 model.optimize(progress=False)
-pt.plot_loss(model.loss)
+cpt.plot_loss(model.loss)
 for c in model.clusters():
     pt.key_scape_plot(c, 30, size=5)
 
@@ -292,7 +294,7 @@ for c in model.clusters():
 # Here we are, this looks like the clusters matching the two original pieces. We can confirm this by looking at the
 # cluster assignments.
 
-pt.plot_cluster_assignments(model.assignments())
+cpt.plot_cluster_assignments(model.assignments())
 
 # %%
 # With a real data set we might now go on splitting and refining the clusters. With our small artificial data set,
@@ -302,10 +304,10 @@ pt.plot_cluster_assignments(model.assignments())
 model = model.new(clone=[5, 5])  # both clusters split into five
 model.set_data(scapes=data, n_samples=30)
 model.optimize(progress=False)
-pt.plot_loss(model.loss)
+cpt.plot_loss(model.loss)
 for c in model.clusters():
     pt.key_scape_plot(c, 30, size=5)
-pt.plot_cluster_assignments(model.assignments())
+cpt.plot_cluster_assignments(model.assignments())
 
 # %%
 # Some technical details...

@@ -1,7 +1,5 @@
 numpy
 matplotlib
-torch
 scipy
 mido
-IPython
 music21

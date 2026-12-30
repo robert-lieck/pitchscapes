@@ -1,0 +1,31 @@
+name: test_packages
+
+on:
+  push:
+    branches: [ main, dev ]
+  pull_request:
+
+jobs:
+  core:
+    # the core package has to work without PyTorch
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - run: pip install pytest -e .
+    - run: |
+        if python -c "import torch"; then exit 1; fi
+        python -m pytest
+
+  clustering:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - run: pip install pytest -e . -e ./clustering
+    - run: python -m pytest
+      working-directory: clustering

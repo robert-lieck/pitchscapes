@@ -11,11 +11,11 @@ setuptools.setup(
     version="0.2.0",
     author="Robert Lieck",
     author_email="robert.lieck@durham.ac.uk",
-    description="computing pitch-scapes and pitch-scape clusters",
+    description="computing pitch-scapes",
     long_description=long_description,
     long_description_content_type="text/markdown",
     url="https://github.com/robert-lieck/pitchscapes",
-    packages=setuptools.find_packages(exclude=['tests']),
+    packages=setuptools.find_packages(include=['pitchscapes']),
     install_requires=install_requires,
     include_package_data=True,
     classifiers=[

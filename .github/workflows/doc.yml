@@ -17,7 +17,7 @@ jobs:
 
       - name: generate doc
         run: |
-          pip install -r requirements.txt
+          pip install -e . -e ./clustering
           pip install -r doc/requirements.txt
           cd doc/
           make html
