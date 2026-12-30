@@ -42,6 +42,35 @@ This is the claim of the 2020 paper, which was checked there by inspecting the p
 
 A negative result in 3 or 4 means that the prototypes are not validated as modulation plans, whatever they look like.
 
+## E4. Does the main result hold on other pieces, and is it more than simple methods give?
+
+Written after E3 and before running E4. E3 tested prototypes on the pieces they were trained on, and against one baseline.
+
+**Test sets.**
+(a) *Held-out:* the Baroque pieces, each with the cross-validation model that has not seen its work.
+(b) *Transfer:* prototypes trained on all Baroque pieces, applied unchanged to the *Classical* pieces: cpe_bach_keyboard,
+wf_bach_sonatas, jc_bach_sonatas, kozeluh_sonatas, mozart_piano_sonatas, pleyel_quartets, beethoven_piano_sonatas, ABC.
+(c) *Replication:* cross-validation on the Classical pieces with exactly the settings of E3 (non-periodic).
+
+**Primary measure:** share of time points at which the actual local key of the piece is named, for 8 prototypes and a
+window of 1/5, using the transposition found by the model (post hoc in E3, now fixed). 2 and 4 prototypes are secondary.
+Second measure: agreement of the mode of the assigned prototype (its full window) with the annotated mode of the piece.
+
+**Compared with**
+1. *annotated home key* at all time points (uses expert knowledge);
+2. *estimated home key:* key of the full window of the piece (correlation) at all time points;
+3. *k-means:* pieces transposed to the estimated tonic, square root of the same samples (Hellinger distance), same number of
+   clusters, cluster centres read in the same way. Tests whether the mixture model is needed;
+4. *piece itself:* key read from the window of 1/5 of the piece. Not a competitor, but shows what is lost by describing a
+   piece by its type;
+5. *upper limit:* the same number of groups made from the expert plans of the training pieces (k-modes); each piece gets
+   the best-fitting group and its annotated tonic.
+
+*Expectations:* the gain over the annotated home key gets smaller but stays positive on held-out pieces; mode agreement is
+not better than the key finder on the whole piece; k-means is close to the mixture model; transfer works less well.
+*What would count against the main claim:* no gain over the home key on held-out pieces, or no gain in the replication.
+If k-means does as well, the claim is about pitch scapes and not about the mixture model.
+
 ## Deviations
 
 - **E1b, added after seeing E1.** The paper's definition was *less* accurate than raw counts in short windows, against

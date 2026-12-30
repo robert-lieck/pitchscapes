@@ -15,6 +15,8 @@ from joblib import Parallel, delayed
 
 BAROQUE = ['corelli', 'bach_en_fr_suites', 'bach_solo', 'couperin_concerts', 'couperin_clavecin', 'handel_keyboard',
            'scarlatti_sonatas', 'pergolesi_stabat_mater']
+CLASSICAL = ['cpe_bach_keyboard', 'wf_bach_sonatas', 'jc_bach_sonatas', 'kozeluh_sonatas', 'mozart_piano_sonatas',
+             'pleyel_quartets', 'beethoven_piano_sonatas', 'ABC']
 DEGREES = dict(i=0, ii=1, iii=2, iv=3, v=4, vi=5, vii=6)
 SCALES = [(0, 2, 4, 5, 7, 9, 11), (0, 2, 3, 5, 7, 8, 10)]  # major, natural minor
 NOTES = dict(C=0, D=2, E=4, F=5, G=7, A=9, B=11)

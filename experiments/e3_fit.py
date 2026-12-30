@@ -1,6 +1,6 @@
 """E3: fit prototypes by successive splits, see PROTOCOL.md
 
-    python experiments/e3_fit.py pieces.pkl out.pkl (cv|full)
+    python experiments/e3_fit.py pieces.pkl out.pkl (cv|full|cv-classical)
 """
 import os
 os.environ['OMP_NUM_THREADS'] = '1'
@@ -12,7 +12,7 @@ import torch
 from joblib import Parallel, delayed
 
 from common import load, grid, sample
-from data import BAROQUE
+from data import BAROQUE, CLASSICAL
 from pitchscapes_clustering import PitchScapeMixtureModel
 
 
@@ -58,14 +58,14 @@ def fit(name, positions, train, test, periodic, seed, max_clusters=8):
 
 if __name__ == '__main__':
     in_file, out_file, what = sys.argv[1:]
-    pieces = load(in_file, BAROQUE)
-    if what == 'cv':
+    pieces = load(in_file, CLASSICAL if what == 'cv-classical' else BAROQUE)
+    if what.startswith('cv'):
         positions, samples = get_data(pieces, 25)
         works = np.array([p['work'] for p in pieces])
         unique = np.random.default_rng(0).permutation(np.unique(works))
         fold = np.array([np.flatnonzero(unique == w)[0] % 5 for w in works])
         jobs = [delayed(fit)(f, positions, samples[fold != f], samples[fold == f], periodic, 0)
-                for f in range(5) for periodic in [False, True]]
+                for f in range(5) for periodic in ([False, True] if what == 'cv' else [False])]
         extra = dict(fold=fold)
     else:
         positions, samples = get_data(pieces, 50)
