@@ -3,6 +3,21 @@ import numpy as np
 from .util import euclidean_distance
 
 
+def projection_score(counts, profiles, axis):
+    """
+    Scoring function for :class:`KeyEstimator` that does not favour major or minor (tentative, not the default).
+
+    The Euclidean distance favours the profile with the smaller norm if the counts are close to uniform. In short time
+    windows with prior counts, the estimate therefore is minor for the default profiles, whatever the music. This function
+    compares deviations from the uniform distribution instead: it is the (negative) length of the projection of the
+    counts onto the direction of the profile. The best key is the one with the highest Pearson correlation, but as opposed
+    to correlation, scores get closer to each other with stronger priors, i.e. the key becomes less certain.
+    """
+    counts = counts - counts.mean(axis=axis, keepdims=True)
+    profiles = profiles - profiles.mean(axis=axis, keepdims=True)
+    return -(counts * profiles).sum(axis=axis) / np.sqrt((profiles ** 2).sum(axis=axis))
+
+
 class KeyEstimator:
     """
     Compute key estimates. Custom parameters can be provided on initialisation.
@@ -118,7 +133,8 @@ class KeyEstimator:
         """
         Defaults to use
         :param profiles: a string in KeyEstimator.profiles or profiles of shape Nx12 (for N profiles)
-        :param scoring_func: scoring function (default Euclidean distance)
+        :param scoring_func: scoring function (default Euclidean distance), see also
+        :func:`projection_score`
         :param normalise_counts: whether to normalise counts before computing scores (default: True)
         :param normalise_profiles: whether to normalise profiles before computing scores (default: True)
         """
