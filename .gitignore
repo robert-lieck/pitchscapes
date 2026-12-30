@@ -7,7 +7,7 @@
 # build
 build/**
 dist/**
-pitchscapes.egg-info/**
+**/*.egg-info/**
 
 # PyCharm
 .idea/**

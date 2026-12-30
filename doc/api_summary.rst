@@ -8,3 +8,4 @@ API Summary
    :recursive:
 
    pitchscapes
+   pitchscapes_clustering

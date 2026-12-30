@@ -27,6 +27,10 @@ Python library to compute pitch scapes for music analysis. The implemented metho
 }
 ```
 
+## Installation
+
+`pip install pitchscapes` installs everything for reading pieces, computing pitch scapes, finding keys and plotting. The clustering model from the paper is in the separate `pitchscapes-clustering` package (see the [clustering](./clustering) folder), which requires PyTorch.
+
 ## Getting Started
 
 Please have a look at the [Tutorial](https://robert-lieck.github.io/pitchscapes/auto_examples/plot_01_tutorial.html) and the other [examples](https://robert-lieck.github.io/pitchscapes/auto_examples/index.html) in the documentation. The tutorial guides you through all the basic functionality of reading data, plotting pitch scapes and training the unsupervised clustering model.
