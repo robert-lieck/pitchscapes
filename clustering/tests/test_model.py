@@ -18,11 +18,19 @@ DATA = Path(__file__).parent / 'data'
 class TestModel(TestCase):
 
     def test_optimise(self):
-        scape_JSB = rd.get_pitch_scape(str(DATA / 'Prelude_No_1_BWV_846_in_C_Major.mid'))
-        scape_LvB = rd.get_pitch_scape(str(DATA / 'Sonata_No._14_Op._27_No._2_-_Ludwig_van_Beethoven.mid'))
+        scape_JSB = rd.get_pitch_scape(str(DATA / 'Prelude_No_1_BWV_846_in_C_Major.mid'), prior_counts=1, normalise=True)
+        scape_LvB = rd.get_pitch_scape(str(DATA / 'Sonata_No._14_Op._27_No._2_-_Ludwig_van_Beethoven.mid'), prior_counts=1, normalise=True)
         model = PitchScapeMixtureModel(n_clusters=2)
         model.set_data(scapes=[scape_JSB, scape_LvB], n_samples=20)
         model.optimize()
+
+    def test_invalid_scapes(self):
+        values = np.random.gamma(0.5, size=(20, 12))
+        for kwargs in [dict(), dict(normalise=True), dict(prior_counts=1)]:
+            values[0] = 0 if kwargs else values[0]
+            values[0, 0] = 1
+            with self.assertRaises(ValueError):
+                PitchScapeMixtureModel().set_data(scapes=[PitchScape(values=values, **kwargs)], n_samples=21)
 
     def test_old_import_paths(self):
         import pitchscapes
@@ -46,7 +54,8 @@ class TestModel(TestCase):
         counts_LvB, times_LvB = rd.pitch_class_counts(str(DATA / 'Sonata_No._14_Op._27_No._2_-_Ludwig_van_Beethoven.mid'))
         # generate artificial pieces by cutting start/end and transposing
         n_pieces = 2
-        pieces = [[PitchScape(values=np.roll(c[s:e], shift=shift, axis=1), times=t[s:e + 1])
+        pieces = [[PitchScape(values=np.roll(c[s:e], shift=shift, axis=1), times=t[s:e + 1],
+                              prior_counts=1, normalise=True)
                    for s, e, shift in zip(np.random.randint(0, 200, n_pieces),  # random start
                                           np.random.randint(len(c) - 200, len(c), n_pieces),  # random end
                                           np.random.randint(0, 12, n_pieces))]  # random transposition

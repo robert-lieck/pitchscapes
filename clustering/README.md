@@ -8,7 +8,7 @@ from pitchscapes_clustering import PitchScapeMixtureModel
 from pitchscapes_clustering.plotting import plot_loss
 
 model = PitchScapeMixtureModel(n_clusters=2)
-model.set_data(scapes=[rd.get_pitch_scape(file) for file in files], n_samples=20)
+model.set_data(scapes=[rd.get_pitch_scape(file, prior_counts=1, normalise=True) for file in files], n_samples=20)
 model.optimize()
 plot_loss(model.loss)
 ```
