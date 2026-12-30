@@ -1,0 +1,45 @@
+# Experiment plan (tentative)
+
+Written before any of these experiments were run. Deviations are listed at the end, not edited in above.
+
+**Data.** [Distant Listening Corpus v3.1](https://doi.org/10.5281/zenodo.15150283) (CC BY 4.0): notes and expert labels,
+including the local key. Pieces need note and local-key tables and at least 16 quarter notes. *Baroque* means: corelli,
+bach_en_fr_suites, bach_solo, couperin_concerts, couperin_clavecin, handel_keyboard, scarlatti_sonatas,
+pergolesi_stabat_mater. First endings are left out, as in the `quarterbeats` column.
+
+**Settings are fixed in advance** and are those of the paper or the library: prior count 1, time in quarter notes,
+Albrecht profiles, Euclidean distance, 50 time points, 5 Fourier orders in both time dimensions. Nothing is tuned.
+Uncertainty: 95% intervals from resampling works (all movements of a work together).
+
+## E1. Does the definition of the pitch scape matter for key finding?
+
+Windows that lie inside one annotated local key are compared with the estimated key (all corpora).
+Definitions: (a) paper: pitch-class density with prior 1; (b) library default: raw note counts with prior 1;
+(c) the paper's estimate passed through the old sampling function, i.e. prior applied twice.
+*Expectation:* (a) and (b) similar, (c) clearly worse. *Measure:* accuracy per work, by window length.
+
+## E2. Do key colours follow the circle of fifths?
+
+Same method as the original "colour problem": 10 intervals per piece, Jensen-Shannon distance, Isomap with 10 neighbours
+and 3 dimensions, J.S. Bach (bach_en_fr_suites, bach_solo), no transposed copies.
+*Measure:* rank correlation between distances of key centroids in the embedding and distance on (i) the circle of fifths
+and (ii) the chromatic circle, with relative keys sharing a position. *Null:* permuted key labels.
+Second, over all corpora: share of each Fourier component of the pitch-class distribution by window length.
+*Expectation:* fifths clearly beat chromatic; the fifths component (5) dominates more in longer windows.
+
+## E3. Do unsupervised prototypes recover expert modulation plans?
+
+This is the claim of the 2020 paper, which was checked there by inspecting the prototypes. Baroque pieces.
+1. *Number of prototypes and boundary condition.* Held-out log-likelihood per piece in 5-fold cross-validation (grouped by
+   work) for 1, 2, 4 and 8 prototypes obtained by successive splits, with periodic time (library default) and the
+   non-periodic scaling of the paper.
+2. *Mode.* Agreement of the two-prototype split with the annotated global mode.
+3. *Modulation plan.* Expert plan of a piece: local key relative to the tonic at 50 time points. Test whether prototypes
+   differ in expert plans more than expected by chance, with cluster labels permuted within global mode (pseudo-F).
+4. *Reading prototypes.* Key of the prototype, relative to its tonic, against the most common expert key of its pieces at
+   each time point. Baseline: always the tonic.
+5. *Stability.* Adjusted Rand index of the assignments between random seeds.
+
+A negative result in 3 or 4 means that the prototypes are not validated as modulation plans, whatever they look like.
+
+## Deviations
