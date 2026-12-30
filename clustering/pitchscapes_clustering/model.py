@@ -37,8 +37,13 @@ class PitchScapeMixtureModel(Module):
                  n_pitch=12,
                  offset=0.,
                  init_noise=1e-8,
-                 periodic=True,
+                 periodic=False,
                  c_major=1.):
+        """
+        :param periodic: Whether the time dimensions are periodic. If False (default, as in the paper), wave vectors are
+         scaled by 1 - 1 / (2 n), which avoids that the model has to take the same value at the start and the end.
+         As the scaling depends on n, changing the resolution with :meth:`new` then changes the function slightly.
+        """
         super().__init__()
         if not n_pitch % 2 == 0:
             raise ValueError("Not implemented for uneven number of pitches")
@@ -185,6 +190,8 @@ class PitchScapeMixtureModel(Module):
         if n_pitch is not None and n_pitch != self.n_pitch:
             raise ValueError(f"Changing the number of pitches is not supported (n_pitch={n_pitch} does not match value "
                              f"of model: {self.n_pitch})")
+        # new model is of the same kind, unless specified otherwise
+        kwargs = {**dict(periodic=self.periodic), **kwargs}
         # initialise new model
         if n_center is None:
             n_center = self.n_center
