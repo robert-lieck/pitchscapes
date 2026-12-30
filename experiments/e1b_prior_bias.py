@@ -45,20 +45,21 @@ def evaluate(piece):
     return pd.DataFrame(out)
 
 
-print('squared norm of profiles (major, minor):', (P ** 2).sum(axis=1).round(4))
-data = pd.concat(Parallel(n_jobs=4)(delayed(evaluate)(p) for p in load(sys.argv[1])))
-cols = [c for c in data if c not in ('work', 'bin')]
-per_work = data.groupby('work')[cols].mean()
-table = data.groupby(['bin', 'work'])[cols].mean().groupby('bin').mean()
-table.index = [f"{BINS[b]}-{BINS[b + 1]}" for b in table.index]
-table.loc['all'] = per_work.mean()
-print(table.T.round(3).to_string())
-a, b = 'correlation | density, prior', 'correlation | density, no prior'
-print('identical estimates with correlation:', (data[a] == data[b]).mean())
-diffs = {f"{x} minus {y}": np.round(bootstrap(per_work[x] - per_work[y]), 3).tolist() for x, y in [
-    ('correlation | density, prior', 'euclidean | density, prior'),
-    ('correlation | density, prior', 'euclidean | counts, prior'),
-    ('correlation | density, prior', 'correlation | counts, prior'),
-    ('correlation | density, prior', 'euclidean | density, no prior')]}
-print(json.dumps(diffs, indent=1))
-json.dump(dict(table=table.round(4).T.to_dict(), differences=diffs), open('experiments/results/e1b.json', 'w'), indent=1)
+if __name__ == '__main__':
+    print('squared norm of profiles (major, minor):', (P ** 2).sum(axis=1).round(4))
+    data = pd.concat(Parallel(n_jobs=4)(delayed(evaluate)(p) for p in load(sys.argv[1])))
+    cols = [c for c in data if c not in ('work', 'bin')]
+    per_work = data.groupby('work')[cols].mean()
+    table = data.groupby(['bin', 'work'])[cols].mean().groupby('bin').mean()
+    table.index = [f"{BINS[b]}-{BINS[b + 1]}" for b in table.index]
+    table.loc['all'] = per_work.mean()
+    print(table.T.round(3).to_string())
+    a, b = 'correlation | density, prior', 'correlation | density, no prior'
+    print('identical estimates with correlation:', (data[a] == data[b]).mean())
+    diffs = {f"{x} minus {y}": np.round(bootstrap(per_work[x] - per_work[y]), 3).tolist() for x, y in [
+        ('correlation | density, prior', 'euclidean | density, prior'),
+        ('correlation | density, prior', 'euclidean | counts, prior'),
+        ('correlation | density, prior', 'correlation | counts, prior'),
+        ('correlation | density, prior', 'euclidean | density, no prior')]}
+    print(json.dumps(diffs, indent=1))
+    json.dump(dict(table=table.round(4).T.to_dict(), differences=diffs), open('experiments/results/e1b.json', 'w'), indent=1)

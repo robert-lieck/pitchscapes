@@ -52,3 +52,13 @@ A negative result in 3 or 4 means that the prototypes are not validated as modul
   Predictions: (i) with Euclidean distance the share of minor (or major) estimates drifts with window length far more than
   in the annotations; (ii) given the correct mode, tonic accuracy is unaffected; (iii) correlation gives identical
   estimates with and without prior and removes the disadvantage of the paper's definition.
+
+- **E3, fixed before running it.** Cross-validation uses 25 instead of 50 time points to limit run time; the final models
+  use 50. Training stops when the loss improves by less than 0.01 in 100 epochs (library default: 1, which can stop before
+  new clusters have separated). Modulation plans are additionally tested with permutation within mode *and* corpus,
+  because composers could differ in both. The key of a prototype at a time point is read from a window of 1/5 of the
+  piece (and 1/10 for comparison), using correlation because of E1b; its tonic is the key of the full window.
+- **E3, post hoc.** The first analysis read the tonic of a prototype from its full window, as planned. This fails for one
+  of four prototypes, whose full window is closer to the dominant, so that its whole plan is shifted by a fifth. Two
+  measures were added and are marked as post hoc: the tonic from the last fifth of the prototype, and a comparison of
+  actual keys that uses the transposition found by the model, which needs no tonic at all.
