@@ -1,10 +1,8 @@
 import numpy as np
-from itertools import product
 from datetime import datetime
 
 import torch
 from torch.nn import Module, Parameter
-from torch.distributions.dirichlet import Dirichlet
 from IPython.display import clear_output
 
 from pitchscapes.scapes import Scape
@@ -91,7 +89,7 @@ class PitchScapeMixtureModel(Module):
         # it is not normalised and can be larger than one (positive log)
         self.log_joint = None
         self.positions = None
-        self.samples = None
+        self.log_samples = None
         self.coords = None
         self.piece_weights = None
         self.loss = None
@@ -111,7 +109,6 @@ class PitchScapeMixtureModel(Module):
         # get dimensions
         (n_positions, n_dims) = positions.shape
         (n_pieces, n_positions_, n_pitches) = samples.shape
-        n_transpositions = n_pitches
         # store
         self.positions = torch.from_numpy(positions.copy())
         # check consistency
@@ -124,11 +121,8 @@ class PitchScapeMixtureModel(Module):
             self.piece_weights = torch.from_numpy(piece_weights.copy())
         else:
             self.piece_weights = None
-        # store samples with precomputed transpositions
-        self.samples = torch.from_numpy(np.full((n_pieces, n_positions, n_pitches, n_transpositions), np.nan))
-        samples = torch.from_numpy(samples)
-        for transp_idx in range(n_transpositions):
-            self.samples[:, :, :, transp_idx] = samples.roll(shifts=transp_idx, dims=2)
+        # store log of samples (this is all that is needed for computing the likelihood)
+        self.log_samples = torch.from_numpy(np.log(samples)).reshape(n_pieces, n_positions * n_pitches)
 
     def set_coefficients(self, cluster_idx, coefficients):
         # helper function to extract indices
@@ -225,19 +219,26 @@ class PitchScapeMixtureModel(Module):
                                        coefficients=coef + np.random.uniform(-clone_noise, clone_noise, coef.shape))
         return new_model
 
-    def log_joint_pdf(self, samples, log_f):
+    def log_joint_pdf(self, log_samples, log_f):
         """
         Returns (the log of) p(piece | cluster, transposition); assuming uniform prior over clusters and transpositions,
-        this is proportional to the joint p(piece, cluster, transposition)
-        :param samples: array of shape (n_pieces, n_samples, n_pitches, n_clusters, n_transpositions)
-        :param log_f: array of shape (n_pieces, n_samples, n_pitches, n_clusters, n_transpositions)
-        :return: array of shape (...)
+        this is proportional to the joint p(piece, cluster, transposition).
+
+        The log-density of a Dirichlet distribution with parameters a is sum_i (a_i - 1) log x_i + const(a). Summing over
+        all positions thus is a matrix product. Instead of transposing the pieces, the model is transposed in the
+        opposite direction.
+
+        :param log_samples: array of shape (n_pieces, n_positions * n_pitches)
+        :param log_f: array of shape (n_positions, n_pitches, n_clusters)
+        :return: array of shape (n_pieces, n_clusters, n_transpositions)
         """
-        # construct Dirichlet distributions (move pitch dimension last
-        dir = Dirichlet(torch.einsum('abcde->abdec', log_f.exp()))
-        # get point-wise probabilities and multiply up (log-sum) samples for each piece
-        probs = dir.log_prob(torch.einsum('abcde->abdec', samples))
-        return probs.sum(dim=1)
+        alpha = log_f.exp()
+        # normalisation does not depend on transposition
+        const = (torch.lgamma(alpha.sum(dim=1)) - torch.lgamma(alpha).sum(dim=1)).sum(dim=0)
+        # shape: (n_positions, n_pitches, n_clusters, n_transpositions)
+        alpha = torch.stack([alpha.roll(shifts=-idx, dims=1) for idx in range(self.n_pitch)], dim=3)
+        log_joint = log_samples @ (alpha - 1).reshape(log_samples.shape[1], self.n_clusters * self.n_pitch)
+        return log_joint.reshape(-1, self.n_clusters, self.n_pitch) + const[None, :, None]
 
     def log_assignments(self):
         # marginalise out cluster and transposition to get piece likelihood
@@ -330,24 +331,14 @@ class PitchScapeMixtureModel(Module):
 
     def log_likelihood(self, batch=None):
         """
-        parameters that control computation:
-            full_positions, precompute_trans, joint_clusters, shared_positions
+        Compute the (cross-entropy normalised) log-likelihood of the data and update the log-joint of all pieces in the
+        batch.
 
-        dimensions that may be iterated over:
-            n_pieces, n_transpositions, n_clusters
-
-        tensors and shapes:
-            positions: (n_pieces, n_positions, 2)
-            samples: (n_pieces, n_positions, n_pitches, n_transpositions)
-            log_joint: (n_pieces, self.n_clusters, n_transpositions)
-            log_f: (n_positions, n_pitches)
-
-        Positions are are flattened for computing model predictions and the results is reshaped to the correct
-        dimensions afterwards.
+        :param batch: boolean array indicating the pieces to use (default: all)
         """
-        # whether values are computed successively
-        # get dimensions
-        (n_pieces, n_positions, n_pitches, n_transpositions) = self.samples.shape
+        n_pieces = self.log_samples.shape[0]
+        n_positions = self.positions.shape[0]
+        n_transpositions = self.n_pitch
         # use all data if batch was not provided
         if batch is None:
             batch = np.ones(n_pieces, dtype=bool)
@@ -356,67 +347,19 @@ class PitchScapeMixtureModel(Module):
             batch = np.logical_and(batch, np.logical_not(np.isclose(self.piece_weights.data.cpu().numpy(),
                                                                     0,
                                                                     atol=1e-50)))
-        n_pieces_in_batch = batch.sum()
-        if n_pieces_in_batch == 0:
+        eff_n_pieces = batch.sum()
+        if eff_n_pieces == 0:
             raise ValueError("Cannot compute log-likelihood: empty batch and/or only zero weights")
-        # iterators, slicing, effective dimentions, dropping of singleton dimensions
-        # pieces
-        piece_it = [None]
-        piece_slice = batch
-        positions_piece_slice = slice(None)
-        log_joint_piece_slice = slice(None)
-        eff_n_pieces = n_pieces_in_batch
-        piece_drop = slice(None)
-        # clusters
-        cluster_it = [None]
-        cluster_slice = slice(None)
-        eff_n_clusters = self.n_clusters
-        cluster_drop = slice(None)
-        # transposition
-        trans_it = [None]
-        trans_slice = slice(None)
-        eff_n_trans = n_transpositions
-        trans_drop = slice(None)
         # allocate model log-joint if shape does not match
         if self.log_joint is None or self.log_joint.shape != (n_pieces, self.n_clusters, n_transpositions):
             self.log_joint = torch.from_numpy(np.full((n_pieces, self.n_clusters, n_transpositions), np.nan))
-            self.log_joint.requires_grad_(False)
-        # pre-allocate total log-joint (of this evaluation) if values are computed iteratively
-        total_log_joint = None
-        # do iteration
-        log_f_dict = {}
-        log_f = None
-        rolled_log_f = None
-        for piece_idx, cluster_idx, trans_idx in product(piece_it, cluster_it, trans_it):
-            # whether to compute log_f
-            if (piece_idx, cluster_idx) not in log_f_dict:
-                # shape: (n_pieces, n_positions, 2)
-                positions = self.positions[positions_piece_slice].view(-1, 2)
-                # get values
-                log_f = self.f(positions,
-                               positive=True,
-                               normalise=False,
-                               log_rep=True)
-                # reshape: make compatible with (n_pieces, n_positions, n_pitches, n_clusters, n_transpositions)
-                log_f = log_f.view((1, n_positions, n_pitches, eff_n_clusters, 1))
-                # store
-                log_f_dict[(piece_idx, cluster_idx)] = None
-            # compute transposition
-            if (piece_idx, cluster_idx, trans_idx) not in log_f_dict:
-                rolled_log_f = log_f
-                log_f_dict[(piece_idx, cluster_idx, trans_idx)] = None
-            # pick piece and add dimension for clusters
-            samples = self.samples[piece_slice].view(eff_n_pieces, n_positions, n_pitches, 1, eff_n_trans)
-            # compute log joint
-            partial_log_joint = self.log_joint_pdf(samples=samples, log_f=rolled_log_f)
-            # drop singleton dimensions
-            partial_log_joint = partial_log_joint[piece_drop, cluster_drop, trans_drop]
-            # assign to total log joint
-            total_log_joint = partial_log_joint
+        # compute log joint for this batch
+        log_f = self.f(self.positions, positive=True, normalise=False, log_rep=True)
+        total_log_joint = self.log_joint_pdf(log_samples=self.log_samples[batch], log_f=log_f)
         # normalise by number of samples per piece
-        total_log_joint /= n_positions
+        total_log_joint = total_log_joint / n_positions
         # assign total log-joint (of this evaluation) to corresponding entries in model's log-joint
-        self.log_joint[batch] = total_log_joint
+        self.log_joint[batch] = total_log_joint.detach()
         # marginalise out latent variables (cluster and tranposition) to get log likelihood per piece
         # take product (i.e. sum in log representation) for log likelihood;
         # normalise to get cross-entropy
@@ -448,7 +391,7 @@ class PitchScapeMixtureModel(Module):
         optimizer = WarmAdam(self.parameters(), init_lr=init_lr, lr=final_lr, lr_beta=lr_beta)
         # training
         self.loss = []
-        batch_ids = random_batch_ids(n_data=self.samples.shape[0], n_batches=n_batches)
+        batch_ids = random_batch_ids(n_data=self.log_samples.shape[0], n_batches=n_batches)
         epoch_idx = 0
         start_time = datetime.now()
         if same_line:
