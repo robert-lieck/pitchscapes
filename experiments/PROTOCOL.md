@@ -43,3 +43,12 @@ This is the claim of the 2020 paper, which was checked there by inspecting the p
 A negative result in 3 or 4 means that the prototypes are not validated as modulation plans, whatever they look like.
 
 ## Deviations
+
+- **E1b, added after seeing E1.** The paper's definition was *less* accurate than raw counts in short windows, against
+  expectation. Hypothesis, derived analytically: mixing a distribution x with the uniform distribution u,
+  x' = l x + (1 - l) u, turns the Euclidean score into |p|^2 - 2 l x.p + const, so for a strong prior (small l) the profile
+  with the smaller norm |p| wins regardless of the music. The prior thus biases the *mode*, but not the choice between
+  transpositions of one profile. Pearson correlation is exactly invariant under such mixing.
+  Predictions: (i) with Euclidean distance the share of minor (or major) estimates drifts with window length far more than
+  in the annotations; (ii) given the correct mode, tonic accuracy is unaffected; (iii) correlation gives identical
+  estimates with and without prior and removes the disadvantage of the paper's definition.
