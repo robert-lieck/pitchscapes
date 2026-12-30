@@ -102,7 +102,12 @@ class PitchScapeMixtureModel(Module):
                 ((scapes is None) == (positions is None)):
             raise ValueError("Please specify EITHER 'scapes' and 'n_samples' OR 'positions', 'samples' and 'coords'")
         if scapes is not None:
-            positions, samples, coords = multi_sample_pitch_scapes(scapes=scapes, n_samples=n_samples)
+            # take the values as defined by the scapes, i.e. do not add prior counts or normalise
+            positions, samples, coords = multi_sample_pitch_scapes(scapes=scapes, n_samples=n_samples,
+                                                                   prior_counts=0., normalize=False)
+        if not np.all(samples > 0) or not np.allclose(samples.sum(axis=2), 1):
+            raise ValueError("The model describes pitch-class distributions, which have to be normalised and non-zero. "
+                             "Create the pitch scapes with prior_counts=1 and normalise=True.")
         # get dimensions
         (n_positions, n_dims) = positions.shape
         (n_pieces, n_positions_, n_pitches) = samples.shape
