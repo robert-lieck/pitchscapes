@@ -459,6 +459,10 @@ class PitchScapeMixtureModel(Module):
             if max_epochs is not None and epoch_idx > max_epochs:
                 break
             self.loss.append([])
+            if restore_best:
+                # The loss is evaluated before each update, so it belongs to the parameters at the start of the epoch
+                # (exactly so for n_batches=1). Copy values, as state_dict() returns references that keep changing.
+                epoch_state_dict = {key: val.clone() for key, val in self.state_dict().items()}
             if progress and not same_line:
                 print(f"epoch {epoch_idx}")
             for batch_idx in range(n_batches):  # batch loop
@@ -485,7 +489,7 @@ class PitchScapeMixtureModel(Module):
                 epoch_loss = np.mean(self.loss[-1])
                 if epoch_loss < best_loss:
                     best_loss = epoch_loss
-                    best_state_dict = self.state_dict()
+                    best_state_dict = epoch_state_dict
             if epoch_idx > latency:
                 d = np.mean(self.loss[-1]) - np.mean(self.loss[-latency - 1])
                 if progress:
@@ -499,6 +503,9 @@ class PitchScapeMixtureModel(Module):
             if best_state_dict is None:
                 raise RuntimeWarning("Cannot restore best parameters, not state dict stored.")
             self.load_state_dict(best_state_dict)
+            # update assignments etc. to the restored parameters
+            with torch.no_grad():
+                self.log_likelihood()
         if progress and same_line:
             print("")
 
