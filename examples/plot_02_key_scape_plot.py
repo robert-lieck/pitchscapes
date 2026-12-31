@@ -27,9 +27,9 @@ pitch_scape = rd.get_pitch_scape(file_path='../tests/data/Prelude_No_1_BWV_846_i
 
 # %%
 # Show the key-scape plot. The top of the triangle shows the key of the whole piece (C major), while the lower parts
-# show the local keys of shorter sections. Here we use fifths-based colouring and no legend.
-# ``n_samples`` controls the resolution (the number of windows along the bottom). Higher values give smoother
-# plots, but the computation time grows quadratically.
+# show the local keys of shorter sections. Here we use fifths-based colouring and no legend. ``n_samples`` controls
+# the resolution (the number of points in time at which windows start and end). Higher values give smoother plots, but
+# the computation time grows quadratically.
 
 pt.key_scape_plot(pitch_scape, n_samples=200, size=10, legend=False, circle_of_fifths=True)
 plt.show()

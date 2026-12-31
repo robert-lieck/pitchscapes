@@ -1,3 +1,10 @@
+"""
+Reading pieces and computing pitch-class counts and pitch scapes from them.
+
+:func:`get_pitch_scape` does everything in one step. The separate steps are: reading notes from a file (:func:`read`),
+cutting them into time slots in which the sounding notes do not change (:func:`chordify`), and counting pitch classes in
+these time slots (:func:`pitch_class_counts`).
+"""
 from collections import namedtuple
 from itertools import product
 from warnings import warn
@@ -6,7 +13,7 @@ import numpy as np
 import music21
 
 from .scapes import PitchScape
-from .util import sample_pitch_scape
+from .util import sample_scape_grid
 
 
 Event = namedtuple("Event", "time duration data")
@@ -15,6 +22,7 @@ Event = namedtuple("Event", "time duration data")
 def read_midi_mido(file):
     """
     Read notes with onset and duration from MIDI file. Time is specified in beats.
+
     :param file: path to MIDI file
     :return: sorted list of pitch Events
     """
@@ -64,6 +72,13 @@ def read_midi_mido(file):
 
 
 def read(file):
+    """
+    Read notes with onset and duration from any file format supported by music21 (MIDI, MusicXML, ...). Time is specified
+    in quarter notes.
+
+    :param file: path to file
+    :return: sorted list of pitch Events
+    """
     events = []
     try:
         piece = music21.converter.parse(file)
@@ -89,6 +104,7 @@ def read(file):
 def chordify(piece):
     """
     Create time bins at note events (on- or offset). For each bin create a set of notes that are on.
+
     :param piece: List of pitch Events
     :return: list of Events (with start time and duration) with note sets
     """
@@ -123,6 +139,17 @@ def chordify(piece):
 
 
 def piano_roll(file, min_pitch=None, max_pitch=None, return_range=False, return_durations=False, reader=read):
+    """
+    Read a piece as a piano roll.
+
+    :param file: path to file
+    :param min_pitch: lowest pitch (MIDI number) in the piano roll (default: lowest pitch in the piece)
+    :param max_pitch: highest pitch in the piano roll (default: highest pitch in the piece)
+    :param return_range: also return an array with the pitches that correspond to the columns
+    :param return_durations: also return an array with the durations of the time slots in quarter notes
+    :param reader: function for reading the notes from the file, for instance :func:`read` or :func:`read_midi_mido`
+    :return: boolean array with one row per time slot and one column per pitch; a tuple if additional outputs are requested
+    """
     # read piece and chordify
     chordified = chordify(reader(file))
     assert len(chordified) > 0, "this piece seems to be empty"
@@ -166,9 +193,10 @@ def piano_roll(file, min_pitch=None, max_pitch=None, return_range=False, return_
 def pitch_class_counts_from_chordified(chordified):
     """
     Take a chordified piece and compute pitch class counts for each time slot.
+
     :param chordified: chordified piece
     :return: tuple of two numpy arrays: one of shape (N, 12) with with pitch-class counts for each time bin,
-    and one of shape (N + 1,) with time boundaries
+     and one of shape (N + 1,) with time boundaries
     """
     pitch_class_counts = np.zeros((len(chordified), 12))
     for time_idx, event in enumerate(chordified):
@@ -180,8 +208,10 @@ def pitch_class_counts_from_chordified(chordified):
 
 def pitch_class_counts(file, reader=read):
     """
-    Read pitch-class counts from MIDI file by concatenating read_midi, chordify, and pitch_class_counts
-    :param file: MIDI file
+    Read pitch-class counts from a file.
+
+    :param file: path to file
+    :param reader: function for reading the notes from the file, for instance :func:`read` or :func:`read_midi_mido`
     :return: 2-tuple of numpy arrays with pitch-class counts and time boundaries
     """
     return pitch_class_counts_from_chordified(chordify(reader(file)))
@@ -190,8 +220,10 @@ def pitch_class_counts(file, reader=read):
 def get_pitch_scape(file_path, **kwargs):
     """
     Load a pitch scape from file.
-    :param file_path: file to load
-    :param kwargs: kwargs passed to PitchScape
+
+    :param file_path: file to load (any format that music21 can read)
+    :param kwargs: passed on to :class:`~pitchscapes.scapes.PitchScape`; use `prior_counts=1, normalise=True` for the
+     estimate from the paper
     :return: PitchScape object
     """
     pitch_counts, times = pitch_class_counts(file_path)
@@ -203,17 +235,34 @@ def sample_piece(n_samples,
                  scape=None,
                  prior_counts=1.,
                  normalise=False):
+    """
+    Deprecated, because it adds prior counts in addition to those of the scape. Use :func:`sample_scape` or
+    :func:`~pitchscapes.util.sample_scape_grid`.
+    """
+    warn("'sample_piece' is deprecated because it adds prior counts in addition to those of the scape. "
+         "Use 'sample_scape' or 'util.sample_scape_grid'.", DeprecationWarning, stacklevel=2)
     if (file_path is None) == (scape is None):
         raise ValueError("Have to provide exactly one of 'file_path' and 'scape' as arguments")
     if file_path is not None:
         scape = get_pitch_scape(file_path, normalise=normalise)
-    return sample_pitch_scape(scape=scape, n_samples=n_samples, prior_counts=prior_counts)
+    positions, samples, coords = sample_scape_grid(scape, n_samples)
+    samples = samples + prior_counts
+    return positions, samples / samples.sum(axis=1, keepdims=True), coords
 
 
 def sample_density(n_time_intervals,
                    file_path=None,
                    scape=None,
                    **kwargs):
+    """
+    Sample a scape for equally sized, consecutive time intervals (the bottom row of a scape plot).
+
+    :param n_time_intervals: the number of time intervals
+    :param file_path: path to a file for reading a scape via get_pitch_scape (alternative to passing scape directly)
+    :param scape: the scape to sample (alternative to providing file_path)
+    :param kwargs: kwargs to pass to get_pitch_scape
+    :return: array of samples (first dimension has size n_time_intervals)
+    """
     if (file_path is None) == (scape is None):
         raise ValueError("Have to provide exactly one of 'file_path' and 'scape' as arguments")
     if file_path is not None:
@@ -236,6 +285,7 @@ def sample_scape(n_time_intervals,
     Sample points from a scape on a uniform grid. The total time [min_time, max_time] is divided into n_time_intervals
     equally sized intervals. A sample for every possible combination of start and end time is collected and returned,
     ordered first by start time and then by end time.
+
     :param n_time_intervals: the number of time intervals
     :param file_path: path to a file for reading a scape via get_pitch_scape (alternative to passing scape directly)
     :param scape: the scape to sample (alternative to providing file_path)

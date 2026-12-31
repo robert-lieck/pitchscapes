@@ -24,3 +24,13 @@ doc/_build/
 doc/_autosummary/
 doc/auto_examples/
 doc/sg_execution_times.rst
+
+# (same for the other packages)
+clustering/doc/_build/
+clustering/doc/_autosummary/
+clustering/doc/auto_examples/
+clustering/doc/sg_execution_times.rst
+scapeplot/doc/_build/
+scapeplot/doc/_autosummary/
+scapeplot/doc/auto_examples/
+scapeplot/doc/sg_execution_times.rst

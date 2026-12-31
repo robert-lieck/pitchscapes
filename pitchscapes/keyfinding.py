@@ -1,11 +1,33 @@
+"""Estimating keys by comparing pitch-class distributions to key profiles."""
 import numpy as np
 
 from .util import euclidean_distance
 
 
+def projection_score(counts, profiles, axis):
+    """
+    Scoring function for :class:`KeyEstimator` that does not favour major or minor (tentative, not the default).
+
+    The Euclidean distance favours the profile with the smaller norm if the counts are close to uniform. In short time
+    windows with prior counts, the estimate therefore is minor for the default profiles, whatever the music. This function
+    compares deviations from the uniform distribution instead: it is the (negative) length of the projection of the
+    counts onto the direction of the profile. The best key is the one with the highest Pearson correlation, but as opposed
+    to correlation, scores get closer to each other with stronger priors, i.e. the key becomes less certain.
+    """
+    counts = counts - counts.mean(axis=axis, keepdims=True)
+    profiles = profiles - profiles.mean(axis=axis, keepdims=True)
+    return -(counts * profiles).sum(axis=axis) / np.sqrt((profiles ** 2).sum(axis=axis))
+
+
 class KeyEstimator:
     """
-    Compute key estimates. Custom parameters can be provided on initialisation.
+    Compute key estimates by comparing pitch-class distributions to a major and a minor profile in all transpositions.
+
+    >>> from pitchscapes.keyfinding import KeyEstimator
+    >>> from pitchscapes.util import key_estimates_to_str
+    >>> d_major_scale = [[0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1]]
+    >>> key_estimates_to_str(KeyEstimator().get_estimate(d_major_scale), use_capitalisation=False).tolist()
+    ['D major']
     """
 
     # different major and minor key profiles
@@ -51,11 +73,13 @@ class KeyEstimator:
     def score(counts, profiles, scoring_func=euclidean_distance, normalise_counts=True, normalise_profiles=True):
         """
         Compute scores for the given count statistics and profiles.
+
         :param counts: array-like of shape MxK with count statistics; M is the number of independent statistics to
-        compute scores for and K the number of categories, for instance, 12 for pitch-classes.
+         compute scores for and K the number of categories, for instance, 12 for pitch-classes.
         :param profiles: array-like of shape NxK with profiles to match the count statistics against; N is the
-        number of different profiles and K has to be of the same as for the counts.
-        :param scoring_func: the scoring function taking two arrays....
+         number of different profiles and K has to be of the same as for the counts.
+        :param scoring_func: function of two arrays and the keyword argument `axis` that returns a score, where lower is
+         better
         :param normalise_counts: whether to normalise counts before computing scores
         :param normalise_profiles: whether to normalise profiles before computing scores
         :return: array of shape MxNxK with scores for all statistics, profiles, and transpositions
@@ -81,15 +105,17 @@ class KeyEstimator:
 
     @staticmethod
     def argsort_scores(scores):
+        """Indices that sort all scores (over all data points, profiles, and transpositions)"""
         return scores.argsort(axis=None).reshape(scores.shape)
 
     @staticmethod
     def argmin_scores(scores):
         """
         Compute the best match (minimal score).
+
         :param scores: scores as computed by score function; shape MxNxK (data points x profiles x transpositions)
         :return: array with indices of best match; shape Nx2 (first index is the profile index; second the
-        transposition)
+         transposition)
         """
         # get list of min indices from flattened scores
         idx = np.array([s.argmin() for s in scores])
@@ -117,8 +143,10 @@ class KeyEstimator:
                  normalise_profiles=True):
         """
         Defaults to use
+
         :param profiles: a string in KeyEstimator.profiles or profiles of shape Nx12 (for N profiles)
-        :param scoring_func: scoring function (default Euclidean distance)
+        :param scoring_func: scoring function (default Euclidean distance), see also
+         :func:`projection_score`
         :param normalise_counts: whether to normalise counts before computing scores (default: True)
         :param normalise_profiles: whether to normalise profiles before computing scores (default: True)
         """
@@ -139,6 +167,7 @@ class KeyEstimator:
     def get_estimate(self, counts):
         """
         Get best key estimate for given counts. Shortcut for using KeyEstimator.argmin_scores with given defaults.
+
         :param counts: counts to compute scores from
         :return: estimates as return by KeyEstimator.argmin_scores
         """
@@ -147,6 +176,7 @@ class KeyEstimator:
     def get_score(self, counts):
         """
         Get scores for given counts. Shotcut to using KeyEstimator.score with given defaults.
+
         :param counts: counts to compute
         :return: scores as returned by KeyEstimator.score
         """

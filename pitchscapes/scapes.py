@@ -1,11 +1,28 @@
+"""
+Scapes assign a value to every time window of a piece.
+
+A scape can be indexed with the start and end time of a window, ``scape[start, end]``. :class:`PitchScape` is the one to use
+for pitch-class counts of a piece and is what :func:`pitchscapes.reader.get_pitch_scape` returns. It is built on
+:class:`DiscreteScape`, which sums up values over windows that start and end at given points in time, and
+:class:`ContinuousScape`, which generalises this to arbitrary windows by linear interpolation.
+"""
 from math import isclose
 from warnings import warn
 import numpy as np
 
+__all__ = ["Scape", "DiscreteScape", "ContinuousScape", "PitchScape", "normalize_non_zero"]
+
 
 def normalize_non_zero(a, axis=None, replace_zeros=False, skip_type_check=False):
-    """For the given ND array, normalise each 1D array obtained by indexing the 'axis' dimension if the sum along the
-    other dimensions (for that entry) is non-zero. Normalisation is performed in place."""
+    """For the given ND array, normalise the values along `axis` (one or more axes, default: the last) to sum to
+    one, unless their sum is zero. Normalisation is performed in place.
+
+    :param a: array
+    :param axis: axis or tuple of axes along which the values are normalised
+    :param replace_zeros: replace values that sum to zero by a uniform distribution (default: leave unchanged)
+    :param skip_type_check: allow arrays that are not of a floating type (which are silently rounded)
+    :return: the same array
+    """
     # check that dtype is float (in place division of integer arrays silently rounds)
     if not skip_type_check:
         if not np.issubdtype(a.dtype, np.floating):
@@ -39,9 +56,9 @@ def normalize_non_zero(a, axis=None, replace_zeros=False, skip_type_check=False)
 
 class Scape:
     """
-    Abstract base class for scapes objects. Which has a minimum time (min_time) a maximum time (max_time) and a
-    well-defined value for any window (t1, t2) with min_time <= t1 < t2 <= max_time. The value can be retrieved via
-    scape[t1, t2].
+    Abstract base class for scapes. A scape has a minimum time (`min_time`), a maximum time (`max_time`), and a
+    well-defined value for any window with `min_time <= start < end <= max_time`, which is retrieved via
+    `scape[start, end]`. To define your own scape, derive from this class and implement `__getitem__`.
     """
 
     def __init__(self, min_time, max_time):
@@ -55,6 +72,7 @@ class Scape:
     def __getitem__(self, item):
         """
         Return value of the scape at position
+
         :param item: (start, end) with start < end
         :return: value of the scape for the time window (start, end)
         """
@@ -71,6 +89,8 @@ class Scape:
 
 class DiscretePitchScape_(Scape):
     """
+    Former implementation, only kept for comparison in the tests.
+
     Discrete-time scape that is only well-defined at specific points in time. It computes the weighted sum (optionally
     the mean) over the given time window i.e. it sums up the values weighted by the corresponding time span and
     (optionally) divides by the total time interval.
@@ -87,9 +107,10 @@ class DiscretePitchScape_(Scape):
                  dtype=None):
         """
         Initialise the scape.
+
         :param values: values for each time slot (first dimension of size N runs over time intervals)
         :param times: [optional] boundaries of the time intervals (array like of length N+1).
-        Defaults to [0, 1, ..., N].
+         Defaults to [0, 1, ..., N].
         :param prior_counts: scalar prior counts added to the aggregated values. Non-zero prior counts correspond to
          a Bayesian estimate with a uniform prior; the magnitude adjusts the prior strength. A value of None (default)
          does not add any prior counts. If return values are normalised (normalise=True) there is a difference between
@@ -98,15 +119,15 @@ class DiscretePitchScape_(Scape):
          or time intervals only zero values), a uniform distribution is returned. For a value of None, you will get an
          unnormalised all-zero output instead.
         :param strategy: one of ["left", "right", "center"] (default: "left"). Determines how a time-index interval
-        [K, L] is split in the recursive computations. For "left": [K,L-1]+[L-1,L]; for "right": [K,K+1]+[K+1,L]; for
-        "center": [K,K+1]+[K+1,L-1]+[L-1,L]. Also see comments for parse_bottom_up concerning efficiency and run time.
+         [K, L] is split in the recursive computations. For "left": [K,L-1]+[L-1,L]; for "right": [K,K+1]+[K+1,L]; for
+         "center": [K,K+1]+[K+1,L-1]+[L-1,L]. Also see comments for parse_bottom_up concerning efficiency and run time.
         :param normalise: whether to compute the weighted sum or mean (default: False i.e. compute weighted sum)
         :param normalise_values: whether to normalise the values per time interval (default: True)
         :param skip_type_check: If the values are integers there may be problems with in-place normalisation or adding
-        floating-type prior counts. The function raises a warning in these cases, suggesting to use a floating type
-        for the values. This check can be disabled (which is generally a bad idea) by setting skip_type_check=True.
-        Note that the warning is not raised for integer values of no normalisation is performed and the prior counts are
-        None or not of a floating type.
+         floating-type prior counts. The function raises a warning in these cases, suggesting to use a floating type
+         for the values. This check can be disabled (which is generally a bad idea) by setting skip_type_check=True.
+         Note that the warning is not raised for integer values of no normalisation is performed and the prior counts are
+         None or not of a floating type.
         :param dtype: type to use for values
         """
         self.prior_counts = prior_counts
@@ -300,14 +321,15 @@ class DiscreteScape(Scape):
                  strategy="left"):
         """
         Initialise the scape.
+
         :param values: values for each time slot (first dimension of size N runs over time intervals)
         :param times: [optional] boundaries of the time intervals (array like of length N+1).
-        Defaults to [0, 1, ..., N].
+         Defaults to [0, 1, ..., N].
         :param weights: [optional] non-negative weights for the values; if not provided, the size of respective time
-        interval is used.
+         interval is used.
         :param strategy: one of ["left", "right", "center"] (default: "left"). Determines how a time-index interval
-        [K, L] is split in the recursive computations. For "left": [K,L-1]+[L-1,L]; for "right": [K,K+1]+[K+1,L]; for
-        "center": [K,K+1]+[K+1,L-1]+[L-1,L]. Also see comments for parse_bottom_up concerning efficiency and run time.
+         [K, L] is split in the recursive computations. For "left": [K,L-1]+[L-1,L]; for "right": [K,K+1]+[K+1,L]; for
+         "center": [K,K+1]+[K+1,L-1]+[L-1,L]. Also see comments for parse_bottom_up concerning efficiency and run time.
         """
         self.strategy = strategy
         # set times and initialise super class
@@ -428,6 +450,8 @@ class DiscreteScape(Scape):
 
 class PitchScape_(Scape):
     """
+    Former implementation, only kept for comparison in the tests.
+
     Continuous-time scape that takes a discrete-time scape and interpolates linearly for points that lie in between the
     discrete time points. This is the exact continuous generalisation when using DiscretePitchScape as discrete-time
     scape.
@@ -436,10 +460,11 @@ class PitchScape_(Scape):
     def __init__(self, values=None, scape=None, **kwargs):
         """
         Initialise PitchScape either from count values or from DiscretePitchScape.
+
         :param values: pitch-class counts (do not provide together with scape)
         :param scape: DiscretePitchScape object (do not provide together with values)
         :param kwargs: keyword arguments passed on to initialize DiscretePitchScape (use only when also providing
-        values)
+         values)
         """
         if (values is None) == (scape is None):
             raise ValueError("Please specify EITHER 'values' (and optional keyword arguments) OR 'scape'")
@@ -542,17 +567,17 @@ class PitchScape_(Scape):
 class ContinuousScape(Scape):
     """
     Continuous-time scape that takes a discrete-time scape and interpolates linearly for points that lie in between the
-    discrete time points. This is the exact continuous generalisation when using DiscretePitchScape as discrete-time
-    scape.
+    discrete time points. This is the exact continuous generalisation of :class:`DiscreteScape`.
     """
 
     def __init__(self, values=None, scape=None, **kwargs):
         """
-        Initialise PitchScape either from count values or from DiscretePitchScape.
-        :param values: pitch-class counts (do not provide together with scape)
-        :param scape: DiscretePitchScape object (do not provide together with values)
-        :param kwargs: keyword arguments passed on to initialize DiscretePitchScape (use only when also providing
-        values)
+        Initialise either from values or from a discrete-time scape.
+
+        :param values: values for each time interval (do not provide together with scape)
+        :param scape: :class:`DiscreteScape` object (do not provide together with values)
+        :param kwargs: keyword arguments passed on to :class:`DiscreteScape` (use only when also providing
+         values)
         """
         if (values is None) == (scape is None):
             raise ValueError("Please specify EITHER 'values' (and optional keyword arguments) OR 'scape'")
@@ -636,6 +661,24 @@ class ContinuousScape(Scape):
 
 
 class PitchScape(Scape):
+    """
+    Pitch-class counts, or an estimate of the pitch-class distribution, for any time window of a piece.
+
+    - ``PitchScape(counts, times=times)``: counts, weighted by duration (default)
+    - ``PitchScape(counts, times=times, normalise=True)``: relative duration of the pitch classes, where every time
+      interval has the same weight, no matter how many notes it contains
+    - ``PitchScape(counts, times=times, prior_counts=1, normalise=True)``: Bayesian estimate of the pitch-class
+      distribution with a uniform prior, as used in the paper (always positive)
+
+    Example:
+
+    >>> from pitchscapes import PitchScape
+    >>> scape = PitchScape(values=[[1, 0], [1, 1]], times=[0, 1, 3])  # only two pitch classes for simplicity
+    >>> scape[0, 3].tolist()
+    [3.0, 2.0]
+    >>> scape[0.5, 2].tolist()
+    [1.5, 1.0]
+    """
 
     def __init__(self,
                  values=None,
@@ -643,20 +686,36 @@ class PitchScape(Scape):
                  prior_counts=0,
                  normalise=False,
                  **kwargs):
+        """
+        :param values: array of shape (N, 12) with the pitch-class counts in N time intervals (do not provide together
+         with `scape`)
+        :param scape: scape to use for the counts (do not provide together with `values`)
+        :param prior_counts: constant that is added to the counts of every pitch class; larger values correspond to a
+         stronger uniform prior. The difference between 0 (default) and None only matters for windows without any notes
+         if `normalise` is True: they have a uniform distribution for 0 and are zero for None.
+        :param normalise: return distributions that sum to one. The values of each time interval are normalised first, so
+         that they describe the density of pitch classes at this point in time.
+        :param kwargs: keyword arguments for :class:`DiscreteScape`, in particular `times` with the N + 1 boundaries of
+         the time intervals (default: 0, 1, ..., N)
+        """
+        if (values is None) == (scape is None):
+            raise ValueError("Please specify EITHER 'values' (and optional keyword arguments) OR 'scape'")
         self.prior_counts = prior_counts
         self.normalise = normalise
-        # use float values
-        values = np.array(values, dtype=float)
+        if scape is None:
+            # use float values
+            values = np.array(values, dtype=float)
+            shape = values.shape[1:]
+        else:
+            shape = np.shape(scape[scape.min_time, scape.max_time])
         # dimensionality of the output
-        self.n_dim = np.prod(values.shape[1:])
+        self.n_dim = int(np.prod(shape))
         # value of uniform distribution
         self.uniform = 1 / self.n_dim
         # custom weights not allowed with normalisation
         if self.normalise and "weights" in kwargs:
             raise ValueError("Custom weights are not supported in conjunction with normalisation.")
         # initialise underlying scape
-        if (values is None) == (scape is None):
-            raise ValueError("Please specify EITHER 'values' (and optional keyword arguments) OR 'scape'")
         if scape is None:
             # if required: normalise allong all axes except the first
             if self.normalise:
@@ -671,7 +730,7 @@ class PitchScape(Scape):
 
     def __getitem__(self, item):
         # get value from underlying scape
-        value = self.scape[item]
+        value = np.array(self.scape[item], dtype=float)
         # handle zeros
         if np.all(value == 0):
             if self.prior_counts is None:

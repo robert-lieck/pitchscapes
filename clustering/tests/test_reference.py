@@ -29,7 +29,7 @@ def compute():
 
     # artificial pieces (the seed also determines the model initialisation and batches below)
     np.random.seed(0)
-    scapes = [PitchScape(values=np.random.gamma(0.5, size=(20, 12))) for _ in range(4)]
+    scapes = [PitchScape(values=np.random.gamma(0.5, size=(20, 12)), prior_counts=1, normalise=True) for _ in range(4)]
 
     def train(name, model, **kwargs):
         model.set_data(scapes=scapes, n_samples=6, **kwargs)
@@ -37,7 +37,8 @@ def compute():
         add(name, model.loss, model.coefficients.detach().numpy(), model.assignments(), model.piece_log_like(),
             model.cluster_entropy(), *model.get_samples(5), model.cluster(0)[0.2, 0.7])
 
-    model = PitchScapeMixtureModel(n_clusters=2, n_center=2, n_width=2)
+    # periodic, so that the results can be compared to those of version 0.2.0
+    model = PitchScapeMixtureModel(n_clusters=2, n_center=2, n_width=2, periodic=True)
     train('model', model)
     # increase resolution and split clusters
     new_model = model.new(n_center=3, n_width=3, clone=[2, 1])

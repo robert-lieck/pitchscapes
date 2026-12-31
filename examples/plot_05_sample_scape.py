@@ -54,6 +54,6 @@ print(normalised[:3])
 print(normalised[:3].sum(axis=1))
 
 # %%
-# **Note:** If you use ``normalise=True`` there is a difference between ``prior_counts=None`` (the default) and
-# ``prior_counts=0``. For windows without any notes (e.g. zero-width windows or rests), the former returns all zeros,
-# while the latter treats this as the limit of very small prior counts and returns a uniform distribution.
+# **Note:** For windows without any notes (for instance during rests), there is a difference between ``prior_counts=0`` (the
+# default) and ``prior_counts=None`` if you use ``normalise=True``: the former treats this as the limit of very small prior
+# counts and returns a uniform distribution, while the latter returns all zeros.

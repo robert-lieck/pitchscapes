@@ -1,7 +1,7 @@
 #  Copyright (c) 2020 Robert Lieck
 from unittest import TestCase
 import numpy as np
-from numpy.testing import assert_array_almost_equal
+from numpy.testing import assert_array_almost_equal, assert_array_equal
 from pitchscapes.scapes import DiscreteScape, ContinuousScape, PitchScape
 
 
@@ -403,6 +403,17 @@ class TestPitchScape(TestCase):
                     except Exception:
                         print(f"strategy: {strategy}\nnormalise: {normalise}\npcs: {pcs}")
                         raise
+
+    def test_from_other_scape(self):
+        values = np.random.randint(0, 5, (6, 12)) + 1.
+        for kwargs in [dict(), dict(prior_counts=1), dict(prior_counts=1, normalise=True)]:
+            scape = PitchScape(scape=DiscreteScape(values), **kwargs)
+            if kwargs.get('normalise'):
+                self.assertAlmostEqual(1, scape[0, 1].sum() * (1 + 12) / (values[0].sum() + 12))
+            else:
+                assert_array_equal(PitchScape(values, **kwargs)[1, 4], scape[1, 4])
+        for args in [dict(), dict(values=values, scape=DiscreteScape(values))]:
+            self.assertRaises(ValueError, PitchScape, **args)
 
     def test_normalisation(self):
         # np.random.seed(0)

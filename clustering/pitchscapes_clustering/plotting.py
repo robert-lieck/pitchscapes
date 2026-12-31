@@ -1,13 +1,15 @@
+"""Plots of the training progress and cluster assignments."""
 import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.cm as color_map
 
-from pitchscapes.util import axis_set_invisible
+from scapeplot.mpl import hide_axes
 
 
 def plot_loss(loss, ax=None):
     """
     Plot the loss for batch optimisation
+
     :param loss: nested list with loss for each batch per epoch
     :param ax: axis to plot to or None (default) to create new figure
     :return: figure and axis
@@ -35,6 +37,15 @@ def plot_loss(loss, ax=None):
 
 
 def plot_piece_assignments(assignments, with_marginals=True, axes=None, size=5):
+    """
+    Plot the assignment of pieces to clusters and transpositions, with one plot per piece.
+
+    :param assignments: as returned by :meth:`~pitchscapes_clustering.model.PitchScapeMixtureModel.assignments`
+    :param with_marginals: whether to add a column with the sum over all transpositions
+    :param axes: one axis per piece (default: create new figure)
+    :param size: size of a new figure
+    :return: figure and axes if a new figure was created, otherwise None
+    """
     n_pieces, n_clusters, n_transpositions = assignments.shape
     # create axes
     if axes is None:
@@ -56,6 +67,15 @@ def plot_piece_assignments(assignments, with_marginals=True, axes=None, size=5):
 
 
 def plot_cluster_assignments(assignments, with_marginals=True, axes=None, size=5):
+    """
+    Plot the assignment of pieces to clusters and transpositions, with one plot per cluster.
+
+    :param assignments: as returned by :meth:`~pitchscapes_clustering.model.PitchScapeMixtureModel.assignments`
+    :param with_marginals: whether to add a column with the sum over all transpositions
+    :param axes: one axis per cluster (default: create new figure)
+    :param size: size of a new figure
+    :return: figure and axes if a new figure was created, otherwise None
+    """
     n_pieces, n_clusters, n_transpositions = assignments.shape
     # create axes
     if axes is None:
@@ -77,6 +97,14 @@ def plot_cluster_assignments(assignments, with_marginals=True, axes=None, size=5
 
 
 def plot_assignment(assignments, ax, add_marginal_row=False, add_marginal_col=False):
+    """
+    Plot a matrix of probabilities.
+
+    :param assignments: two-dimensional array
+    :param ax: axes to plot to
+    :param add_marginal_row: whether to add a row with the sum over rows
+    :param add_marginal_col: whether to add a column with the sum over columns
+    """
     # get dimensions
     n_rows, n_cols = assignments.shape
     shape_height, shape_width = n_rows, n_cols
@@ -101,7 +129,7 @@ def plot_assignment(assignments, ax, add_marginal_row=False, add_marginal_col=Fa
               extent=(-0.5, shape_width - 0.5, -0.5, shape_height - 0.5),
               origin="lower")
     # remove frame
-    axis_set_invisible(ax, splines=True)
+    hide_axes(ax, splines=True)
     # add separation lines for marginals
     if add_marginal_row:
         ax.plot([-0.5, shape_width - 0.5], [n_rows - 0.5, n_rows - 0.5], color='k')
