@@ -17,7 +17,7 @@ jobs:
 
       - name: generate doc
         run: |
-          pip install -e . -e ./clustering
+          pip install -e ./scapeplot -e . -e ./clustering
           pip install -r doc/requirements.txt
           cd doc/
           make html
