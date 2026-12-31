@@ -37,6 +37,31 @@ class TestModel(TestCase):
             self.assertEqual(periodic, np.allclose(values[0], values[1]))
             self.assertEqual(periodic, np.allclose(values[2], values[3]))
 
+    def test_offset(self):
+        positions = np.array([[0.3, 0.2]])
+        a, b = [PitchScapeMixtureModel(offset=offset, init_noise=0).f(positions, normalise=False, log_rep=True)
+                for offset in [0., 2.]]
+        np.testing.assert_allclose((b - a).detach().numpy(), 2)
+
+    def test_different_resolution(self):
+        # increasing the resolution must not change the function (this is only exact in the periodic case)
+        positions = np.random.uniform(0, 1, (10, 2))
+        model = PitchScapeMixtureModel(n_center=2, n_width=1, periodic=True, init_noise=1.)
+        for n_center, n_width in [(2, 1), (4, 1), (2, 3), (5, 3)]:
+            new = model.new(n_center=n_center, n_width=n_width)
+            np.testing.assert_allclose(new.f(positions).detach().numpy(), model.f(positions).detach().numpy(), rtol=1e-5)
+
+    def test_new_pieces(self):
+        def pieces():
+            return [PitchScape(np.random.gamma(0.5, size=(20, 12)), prior_counts=1, normalise=True) for _ in range(3)]
+        model = PitchScapeMixtureModel(n_clusters=2, n_center=1, n_width=1, init_noise=1.)
+        model.set_data(scapes=pieces(), n_samples=6)
+        first = model.assignments()
+        np.testing.assert_allclose(first.sum(axis=(1, 2)), 1)
+        # results must not be those of the old pieces
+        model.set_data(scapes=pieces(), n_samples=6)
+        self.assertFalse(np.allclose(model.assignments(), first))
+
     def test_restore_best(self):
         np.random.seed(0)
         model = PitchScapeMixtureModel(n_clusters=1, n_center=1, n_width=1)

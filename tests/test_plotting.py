@@ -1,14 +1,38 @@
 #  Copyright (c) 2020 Robert Lieck
+import warnings
 from unittest import TestCase
 
+import matplotlib
+matplotlib.use('agg')
+import matplotlib.pyplot as plt
 import numpy as np
 from numpy.testing import assert_array_equal
 
 from pitchscapes.keyfinding import KeyEstimator
 import pitchscapes.plotting as pt
+from pitchscapes.scapes import PitchScape
+from pitchscapes.util import sample_pitch_scape
 
 
 class Test(TestCase):
+    def test_key_legend_locations(self):
+        for location in ['centre', 'top', 'bottom', 'left', 'right', 'top left', 'top right', 'left small',
+                         'right small']:
+            fig, ax = pt.key_legend(location=location)
+            self.assertEqual(24, len(ax.texts))
+            plt.close(fig)
+        self.assertRaises(ValueError, pt.key_legend, location='unknown')
+
+    def test_no_warnings(self):
+        scape = PitchScape(np.random.gamma(1, size=(5, 12)))
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', DeprecationWarning)
+            pt.key_scape_plot(scape, n_samples=5)
+            pt.pitch_scape_plots(scape, n_samples=5)
+        with self.assertWarns(DeprecationWarning):
+            sample_pitch_scape(scape, 5)
+        plt.close('all')
+
     def test_key_scores_to_color(self):
         # key estimator
         k = KeyEstimator()

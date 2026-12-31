@@ -3,3 +3,4 @@ matplotlib
 torch
 IPython
 pitchscapes>=0.2.0
+scapeplot

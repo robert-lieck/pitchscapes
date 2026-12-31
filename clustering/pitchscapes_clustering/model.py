@@ -1,3 +1,4 @@
+"""The pitch-scape mixture model."""
 import numpy as np
 from datetime import datetime
 
@@ -6,15 +7,30 @@ from torch.nn import Module, Parameter
 from IPython.display import clear_output
 
 from pitchscapes.scapes import Scape
-from pitchscapes.util import sample_discrete_scape, multi_sample_pitch_scapes, random_batch_ids, \
-    start_end_to_center_width, safe_int
+from pitchscapes.util import sample_scape_grid, coords_from_times, start_end_to_center_width, safe_int
 
 from .optimization import WarmAdam
 
 
+def multi_sample_pitch_scapes(scapes, n_samples):
+    """Sample several scapes on the same relative grid, see :func:`~pitchscapes.util.sample_scape_grid`"""
+    if not scapes:
+        raise ValueError("Please provide at least one scape")
+    positions, samples, coords = zip(*[sample_scape_grid(s, n_samples) for s in scapes])
+    return positions[0], np.array(samples), coords[0]
+
+
+def random_batch_ids(n_data, n_batches):
+    """Randomly assign data points to batches of (almost) the same size"""
+    batch_ids = np.arange(n_data)
+    np.random.shuffle(batch_ids)
+    batch_ids %= n_batches
+    return batch_ids
+
+
 class ScapeWrapper(Scape):
     """
-    Wrapper class for PitchScapeMixtureModel, so that a specific cluster can be accessed as Scape object.
+    A single cluster of a :class:`PitchScapeMixtureModel` as a scape with times in [0, 1], for instance for plotting it.
     """
     def __init__(self, model, cluster):
         super().__init__(0, 1)
@@ -29,6 +45,17 @@ class ScapeWrapper(Scape):
 
 
 class PitchScapeMixtureModel(Module):
+    """
+    Mixture model for clustering pitch scapes, independently of their transposition.
+
+    Each cluster describes a typical pitch scape as a smooth function of time (center and width of the window) and pitch
+    class, which is defined by a Fourier series. It specifies the parameters of a Dirichlet distribution for the pitch
+    scapes of the pieces in the cluster. See the `paper <https://doi.org/10.5281/zenodo.4245558>`_ for details.
+
+    The typical steps are :meth:`set_data`, :meth:`optimize`, and then looking at :meth:`clusters` and
+    :meth:`assignments`. To get more clusters or a higher resolution, derive a new model from a trained one with
+    :meth:`new`.
+    """
 
     def __init__(self,
                  n_center=5,
@@ -40,9 +67,17 @@ class PitchScapeMixtureModel(Module):
                  periodic=False,
                  c_major=1.):
         """
+        :param n_center: order of the Fourier series along the center of the window; more allows for faster changes in time
+        :param n_width: order of the Fourier series along the width of the window
+        :param n_clusters: number of clusters
+        :param n_pitch: number of pitch classes
+        :param offset: constant that is added initially, before taking the exponential, to all values; larger values
+         correspond to less variation between the pieces of a cluster
+        :param init_noise: magnitude of the random initial values of the Fourier coefficients
         :param periodic: Whether the time dimensions are periodic. If False (default, as in the paper), wave vectors are
          scaled by 1 - 1 / (2 n), which avoids that the model has to take the same value at the start and the end.
          As the scaling depends on n, changing the resolution with :meth:`new` then changes the function slightly.
+        :param c_major: strength of the initial bias towards C major, which determines the transposition of the clusters
         """
         super().__init__()
         if not n_pitch % 2 == 0:
@@ -59,12 +94,11 @@ class PitchScapeMixtureModel(Module):
                                                       2 * n_width + 1,
                                                       n_pitch,
                                                       n_clusters)) * init_noise
-        self.coefficients[0, 0, 0, :] = offset
         # add bias towards C-major (Fourier coefficients from diatonic scale)
         cos_coeff = np.array([3.5, 0.1339, 0.5, 1, -0.5, 1.8660, -0.5]) / 3.5
         sin_coeff = np.array([-0.2320, 0.8660, 0., 0.8660, 3.2320]) / 3.5
-        self.coefficients[0, 0, 0, :] += c_major
         self.coefficients[0, 0, :, :] = c_major * np.concatenate((cos_coeff, sin_coeff))[:, None]
+        self.coefficients[0, 0, 0, :] += offset
         self.coefficients = Parameter(torch.from_numpy(self.coefficients))
         self.wave_vectors = []
         self.phase_shifts = []
@@ -100,14 +134,24 @@ class PitchScapeMixtureModel(Module):
         self.loss = None
 
     def set_data(self, scapes=None, n_samples=None, positions=None, samples=None, coords=None, piece_weights=None):
+        """
+        Set the pieces to use for training or for computing assignments. Provide either scapes and the resolution, or
+        values that were already sampled from scapes.
+
+        :param scapes: list of pitch scapes; they have to be normalised and non-zero, i.e. created with `prior_counts=1,
+         normalise=True` (or another positive prior)
+        :param n_samples: resolution, the number of points in time at which windows start and end
+        :param positions: array of shape (N, 2) with center and width of N windows, relative to the duration of the piece
+        :param samples: array of shape (number of pieces, N, number of pitch classes) with the corresponding distributions
+        :param coords: coordinates for plotting (not used by the model)
+        :param piece_weights: weight of each piece in training (default: all the same)
+        """
         if not ((scapes is None) == (n_samples is None)) or \
                 not ((positions is None) == (samples is None) == (coords is None)) or \
                 ((scapes is None) == (positions is None)):
             raise ValueError("Please specify EITHER 'scapes' and 'n_samples' OR 'positions', 'samples' and 'coords'")
         if scapes is not None:
-            # take the values as defined by the scapes, i.e. do not add prior counts or normalise
-            positions, samples, coords = multi_sample_pitch_scapes(scapes=scapes, n_samples=n_samples,
-                                                                   prior_counts=0., normalize=False)
+            positions, samples, coords = multi_sample_pitch_scapes(scapes=scapes, n_samples=n_samples)
         if not np.all(samples > 0) or not np.allclose(samples.sum(axis=2), 1):
             raise ValueError("The model describes pitch-class distributions, which have to be normalised and non-zero. "
                              "Create the pitch scapes with prior_counts=1 and normalise=True.")
@@ -126,58 +170,29 @@ class PitchScapeMixtureModel(Module):
             self.piece_weights = torch.from_numpy(piece_weights.copy())
         else:
             self.piece_weights = None
+        # results for previous data are not valid anymore
+        self.log_joint = None
         # store log of samples (this is all that is needed for computing the likelihood)
         self.log_samples = torch.from_numpy(np.log(samples)).reshape(n_pieces, n_positions * n_pitches)
 
     def set_coefficients(self, cluster_idx, coefficients):
-        # helper function to extract indices
-        def coef_indices(n):
-            """
-            Return the start and end index of the model coefficients for cosine and sine components of the continuous
-            dimensions (center and width). Additionally, the difference that needs to be added to start in slicing to get
-            the full slice, i.e. [start:start + diff] such that start + diff = end + 1.
-            :param n: order of Fourier series (number of complex-valued parameters)
-            :return: (start_cos, end_cos, diff_cos), (start_sin, end_sin, diff_sin)
-            """
-            return (0, n, n + 1), (n + 1, 2 * n, n)
-        # indices for this cluster
-        this_n_center = self.n_center
-        this_n_width = self.n_width
-        ((this_center_start_cos, this_center_end_cos, this_center_diff_cos),
-         (this_center_start_sin, this_center_end_sin, this_center_diff_sin)) = coef_indices(this_n_center)
-        ((this_width_start_cos, this_width_end_cos, this_width_diff_cos),
-         (this_width_start_sin, this_width_end_sin, this_width_diff_sin)) = coef_indices(this_n_width)
-        # indices for other cluster
-        other_n_center = safe_int((coefficients.shape[1] - 1) / 2)
-        other_n_width = safe_int((coefficients.shape[0] - 1) / 2)
-        ((other_center_start_cos, other_center_end_cos, other_center_diff_cos),
-         (other_center_start_sin, other_center_end_sin, other_center_diff_sin)) = coef_indices(other_n_center)
-        ((other_width_start_cos, other_width_end_cos, other_width_diff_cos),
-         (other_width_start_sin, other_width_end_sin, other_width_diff_sin)) = coef_indices(other_n_width)
-        # use the shorter of both for copying
-        center_diff_cos = min(this_center_diff_cos, other_center_diff_cos)
-        center_diff_sin = min(this_center_diff_sin, other_center_diff_sin)
-        width_diff_cos = min(this_width_diff_cos, other_width_diff_cos)
-        width_diff_sin = min(this_width_diff_sin, other_width_diff_sin)
-        # do assignment on numpy level
-        self_coefficients = self.coefficients.data.numpy()
-        # assign all combinations of sine and cosine blocks
-        for this_center_start, other_center_start, center_diff in [
-            (this_center_start_cos, other_center_start_cos, center_diff_cos),
-            (this_center_start_sin, other_center_start_sin, center_diff_sin)
-        ]:
-            for this_width_start, other_width_start, width_diff in [
-                (this_width_start_cos, other_width_start_cos, width_diff_cos),
-                (this_width_start_sin, other_width_start_sin, width_diff_sin)
-            ]:
-                self_coefficients[
-                this_center_start:this_center_start + center_diff,
-                this_width_start:this_width_start + width_diff,
-                :,
-                cluster_idx] = coefficients[
-                               other_center_start:other_center_start + center_diff,
-                               other_width_start:other_width_start + width_diff, :]
-        self.coefficients.data = torch.from_numpy(self_coefficients)
+        """
+        Set the Fourier coefficients of a cluster. They may have a different resolution than those of the model.
+
+        :param cluster_idx: index of the cluster
+        :param coefficients: array of shape (2 * n_center + 1, 2 * n_width + 1, number of pitch classes)
+        """
+        def shared_indices(n, other_n):
+            """Indices of the cosine (0, ..., n) and sine (n + 1, ..., 2 n) terms that exist in both resolutions"""
+            order = min(n, other_n)
+            return [np.concatenate((np.arange(order + 1), k + np.arange(1, order + 1))) for k in [n, other_n]]
+
+        other_n_center, other_n_width = [safe_int((size - 1) / 2) for size in coefficients.shape[:2]]
+        center, other_center = shared_indices(self.n_center, other_n_center)
+        width, other_width = shared_indices(self.n_width, other_n_width)
+        with torch.no_grad():
+            self.coefficients[center[:, None], width[None, :], :, cluster_idx] = torch.as_tensor(
+                coefficients[other_center[:, None], other_width[None, :]])
 
     def new(self,
             clone=None,
@@ -187,6 +202,19 @@ class PitchScapeMixtureModel(Module):
             n_pitch=None,
             clone_noise=1e-8,
             **kwargs):
+        """
+        Create a new model from this one, for splitting clusters or increasing the resolution. The parameters are copied,
+        data have to be provided again with :meth:`set_data`.
+
+        :param clone: list with the number of copies of each cluster, for instance `[2, 1]` for splitting the first of two
+         clusters into two and keeping the second (default: keep all)
+        :param n_center: see :class:`PitchScapeMixtureModel` (default: as in this model)
+        :param n_width: see :class:`PitchScapeMixtureModel` (default: as in this model)
+        :param n_clusters: number of clusters (determined by `clone`)
+        :param clone_noise: magnitude of random noise added to the parameters, so that copies can develop differently
+        :param kwargs: passed on to :class:`PitchScapeMixtureModel`
+        :return: new model
+        """
         if n_pitch is not None and n_pitch != self.n_pitch:
             raise ValueError(f"Changing the number of pitches is not supported (n_pitch={n_pitch} does not match value "
                              f"of model: {self.n_pitch})")
@@ -248,6 +276,8 @@ class PitchScapeMixtureModel(Module):
         return log_joint.reshape(-1, self.n_clusters, self.n_pitch) + const[None, :, None]
 
     def log_assignments(self):
+        """Logarithm of :meth:`assignments`"""
+        self._ensure_log_joint()
         # marginalise out cluster and transposition to get piece likelihood
         # (ignore constant priors fo cluster and transposition as they cancel out in the division below)
         piece_log_like = self.log_joint.logsumexp(dim=(1, 2), keepdim=True)
@@ -255,15 +285,35 @@ class PitchScapeMixtureModel(Module):
         # for each piece
         return (self.log_joint - piece_log_like).data.cpu().numpy()
 
+    def _ensure_log_joint(self):
+        """Evaluate the model if this was not done since the data were set"""
+        if self.log_joint is None:
+            with torch.no_grad():
+                self.log_likelihood()
+
     def assignments(self):
+        """
+        Probability of each piece belonging to each cluster in each transposition. This can also be used for new pieces
+        after providing them with :meth:`set_data`.
+
+        :return: array of shape (number of pieces, number of clusters, number of transpositions), which sums to one for
+         each piece. A transposition of t means that pitch class p of the piece corresponds to p + t in the cluster.
+        """
         return np.exp(self.log_assignments())
 
     def piece_log_like(self):
+        """
+        Log-likelihood of each piece (normalised by the number of windows). This measures how well the model describes a
+        piece and can be compared between models, also for pieces that were not used for training.
+        """
+        self._ensure_log_joint()
         # marginalise out cluster and transposition to get piece likelihood
         piece_log_like = self.log_joint.logsumexp(dim=(1, 2)).data.cpu().numpy() - np.log(self.n_clusters * self.n_pitch)
         return piece_log_like
 
     def cluster_entropy(self):
+        """Entropy of the distribution over pieces for each cluster, which is higher for clusters with more pieces"""
+        self._ensure_log_joint()
         # compute the expected piece log-likelihood per cluster, or cluster entropy:
         # sum p(piece | cluster) log p(piece | cluster)
 
@@ -280,7 +330,7 @@ class PitchScapeMixtureModel(Module):
         # multiply by piece weight
         piece_log_like = piece_log_like * piece_weights[:, None]
         # marginalise out piece to get p(cluster) and normalise to get p(piece | cluster)
-        piece_log_like -= piece_log_like.logsumexp(dim=(0,)) - np.log(piece_weights.sum())
+        piece_log_like -= piece_log_like.logsumexp(dim=(0,)) - torch.log(piece_weights.sum())
         # compute entropy
         entropy = -(piece_log_like.exp() * piece_log_like).sum(dim=(0,))
         return entropy.data.cpu().numpy()
@@ -288,6 +338,7 @@ class PitchScapeMixtureModel(Module):
     def f(self, positions, positive=True, normalise=True, log_rep=False):
         """
         returns the function value described by Fourier coefficients of the model at the specified positions
+
         :param positions: array of shape (n_data, 2) or (n_data, n_pitch, 3)
         :param positive: whether to apply exp to make output positive (default: True)
         :param normalise: whether to normalise along pitch dimensions (default: True)
@@ -316,7 +367,7 @@ class PitchScapeMixtureModel(Module):
         phases = [full_positions[:, None, dim] * self.wave_vectors[dim][None, :] + self.phase_shifts[dim][None, :]
                   for dim in range(3)]
         # compute amplitudes
-        amplitudes = [np.cos(2 * np.pi * ph) for ph in phases]
+        amplitudes = [torch.cos(2 * np.pi * ph) for ph in phases]
         amplitudes = amplitudes[0][:, :, None, None] * amplitudes[1][:, None, :, None] * amplitudes[2][:, None,
                                                                                          None, :]
         # multiply coefficients and sum up
@@ -386,6 +437,7 @@ class PitchScapeMixtureModel(Module):
         return data_log_like
 
     def closure(self, batch=None):
+        """Compute the loss (negative log-likelihood) and its gradient for the optimiser"""
         self.zero_grad()
         loss = -self.log_likelihood(batch=batch)
         loss.backward()
@@ -394,6 +446,21 @@ class PitchScapeMixtureModel(Module):
     def optimize(self, init_lr=0, final_lr=1e-2, lr_beta=0.99,
                  n_batches=1, max_epochs=np.inf, latency=100, delta=1.,
                  progress=True, same_line=True, restore_best=True):
+        """
+        Train the model on the data provided with :meth:`set_data`. Training stops when the loss improved by no more than
+        `delta` during the last `latency` epochs.
+
+        :param init_lr: initial learning rate (see :class:`~pitchscapes_clustering.optimization.WarmAdam`)
+        :param final_lr: final learning rate
+        :param lr_beta: how slowly to change from the initial to the final learning rate (between 0 and 1)
+        :param n_batches: number of batches into which the pieces are divided
+        :param max_epochs: maximum number of epochs
+        :param latency: number of epochs over which the improvement is measured
+        :param delta: minimum improvement for continuing; smaller values train longer
+        :param progress: whether to print the progress
+        :param same_line: whether to overwrite the progress of the previous epoch
+        :param restore_best: whether to use the parameters with the lowest loss (True) or the last ones (False)
+        """
         # initialise optimizer
         optimizer = WarmAdam(self.parameters(), init_lr=init_lr, lr=final_lr, lr_beta=lr_beta)
         # training
@@ -424,7 +491,7 @@ class PitchScapeMixtureModel(Module):
                 it = len(self.loss[-1]) + 1
                 if progress and not same_line:
                     print(f"    batch {it}/{n_batches}")
-                self.loss[-1].append(float(optimizer.step(closure=lambda: self.closure(batch_ids == batch_idx))))
+                self.loss[-1].append(optimizer.step(closure=lambda: self.closure(batch_ids == batch_idx)).item())
                 if progress and not same_line:
                     print(f"        batch loss: {short(self.loss[-1][-1])}")
                     print(f"        time elapsed {datetime.now()-start_time}")
@@ -456,7 +523,7 @@ class PitchScapeMixtureModel(Module):
                     break
         if restore_best:
             if best_state_dict is None:
-                raise RuntimeWarning("Cannot restore best parameters, not state dict stored.")
+                raise RuntimeError("Cannot restore the best parameters, because the loss was never a valid number.")
             self.load_state_dict(best_state_dict)
             # update assignments etc. to the restored parameters
             with torch.no_grad():
@@ -465,26 +532,22 @@ class PitchScapeMixtureModel(Module):
             print("")
 
     def get_samples(self, n_samples, positive=True, normalise=True, log_rep=False):
+        """
+        Evaluate all clusters on a uniform grid, see :meth:`f` for the parameters.
+
+        :param n_samples: resolution, the number of points in time at which windows start and end
+        :return: array of shape (N, number of pitch classes, number of clusters) and coordinates for plotting
+        """
+        positions, coords = coords_from_times(np.linspace(0, 1, n_samples), center_width=True, coords=True)
         with torch.no_grad():
-            # get positions (and possibly coords)
-            positions = []
-            coords = []
-            for center, width, c in sample_discrete_scape(None, np.linspace(0, 1, n_samples),
-                                                          center_width=True, coords=True, value=False):
-                positions.append([center, width])
-                coords.append(c)
-            coords = np.array(coords)
-            positions = np.array(positions)
-            with torch.no_grad():
-                samples = self.f(positions=positions,
-                                 positive=positive,
-                                 normalise=normalise,
-                                 log_rep=log_rep).data.cpu().numpy()
-            return samples, coords
+            samples = self.f(positions=positions, positive=positive, normalise=normalise, log_rep=log_rep)
+        return samples.cpu().numpy(), coords
 
     def cluster(self, idx):
+        """The cluster with the given index as a scape, for instance for a key-scape plot"""
         return ScapeWrapper(self, idx)
 
     def clusters(self):
+        """Iterate over all clusters as scapes"""
         for idx in range(self.n_clusters):
             yield self.cluster(idx)

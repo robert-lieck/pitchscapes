@@ -10,21 +10,34 @@ _default_circle_of_fifths = False
 
 
 def set_circle_of_fifths(value):
+    """Set globally whether key colours are arranged along the circle of fifths (default: False, chromatic)"""
     global _default_circle_of_fifths
     _default_circle_of_fifths = bool(value)
 
 
 def get_circle_of_fifths():
+    """Global setting of :func:`set_circle_of_fifths`"""
     return _default_circle_of_fifths
 
 
 def minor_shift(circle_of_fifths=None):
+    """Shift of minor keys on the colour circle, so that relative keys have similar colours along the circle of fifths"""
     if circle_of_fifths is None:
         circle_of_fifths = _default_circle_of_fifths
     return -3 if circle_of_fifths else 0
 
 
 def get_key_colour(tonic_pitch, maj_min, circle_of_fifths=None, palette=None):
+    """
+    Colour of a key.
+
+    :param tonic_pitch: pitch class of the tonic (0: C, 1: C#, ..., 11: B); a number or an array
+    :param maj_min: 0 for major, 1 for minor
+    :param circle_of_fifths: arrange colours along the circle of fifths (True) or the chromatic scale (False); by default,
+     the global setting is used, see :func:`set_circle_of_fifths`
+    :param palette: array of shape (12, 2, 3) with RGB colours in [0, 1] for twelve steps on the circle and major/minor
+    :return: RGB colour
+    """
     if palette is None:
         # hand-tuned hue circle of bright and dark colours
         palette = np.array([(255, 55, 121), (213, 0, 70),
@@ -53,6 +66,13 @@ def get_key_colour(tonic_pitch, maj_min, circle_of_fifths=None, palette=None):
 
 
 def counts_to_colors(counts, key_estimator=None):
+    """
+    Colours for the estimated keys of pitch-class counts.
+
+    :param counts: array of shape (N, 12) with counts or distributions
+    :param key_estimator: :class:`~pitchscapes.keyfinding.KeyEstimator` to use (default: with default parameters)
+    :return: array of shape (N, 4) with RGBA colours, see :func:`key_scores_to_color`
+    """
     if key_estimator is None:
         key_estimator = KeyEstimator()
     scores = key_estimator.get_score(counts)
@@ -65,11 +85,16 @@ def key_scores_to_color(scores,
                         alpha_remapping=lambda x: x ** 2,
                         palette=None):
     """
-    Transform score values from a key finder into colors
-    :param scores:
-    :param soft_max_temperature:
-    :param alpha_remapping:
-    :return:
+    Transform scores of a key finder into colours. The scores are turned into probabilities of the keys with a soft-max
+    function. The colour is the average colour of the keys, weighted by their probabilities. The more uncertain the key
+    (i.e. the higher the entropy), the more transparent is the colour.
+
+    :param scores: array of shape (N, 2, 12) as returned by :meth:`~pitchscapes.keyfinding.KeyEstimator.get_score`
+    :param circle_of_fifths: see :func:`get_key_colour`
+    :param soft_max_temperature: lower temperatures emphasise the best key and give more opaque colours
+    :param alpha_remapping: function that maps certainty (1 - normalised entropy) to opacity
+    :param palette: see :func:`get_key_colour`
+    :return: array of shape (N, 4) with RGBA colours
     """
     if circle_of_fifths is None:
         circle_of_fifths = get_circle_of_fifths()
@@ -110,6 +135,10 @@ def key_scores_to_color(scores,
 
 
 def samples_to_key(samples, circle_of_fifths=None, palette=None):
+    """
+    Same as :func:`counts_to_colors` for the default key estimator, but with control over the colours, see
+    :func:`get_key_colour`.
+    """
     if circle_of_fifths is None:
         circle_of_fifths = get_circle_of_fifths()
     key_estimator = KeyEstimator()

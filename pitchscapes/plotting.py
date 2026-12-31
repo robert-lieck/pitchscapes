@@ -1,3 +1,9 @@
+"""
+Plots of pitch scapes, keys, and key profiles with Matplotlib.
+
+The colours of keys are defined in :mod:`pitchscapes.keycolours`. Scape plots of other data can be drawn with
+:func:`scape_plot_from_array` or directly with the `scapeplot` package.
+"""
 import numpy as np
 from matplotlib.patches import Ellipse
 import matplotlib.pyplot as plt
@@ -8,10 +14,11 @@ from ._clustering import import_clustering
 from .keycolours import (set_circle_of_fifths, get_circle_of_fifths, minor_shift, get_key_colour, counts_to_colors,
                          key_scores_to_color, samples_to_key)
 from .keyfinding import KeyEstimator
-from .util import sample_pitch_scape, axis_set_invisible, pitch_classes_sharp, pitch_classes_flat, coords_from_times
+from .util import sample_scape_grid, axis_set_invisible, pitch_classes_sharp, pitch_classes_flat, coords_from_times
 
 
 def set_axis_off(ax):
+    """Hide the frame, ticks, and background of the axes"""
     axis_set_invisible(ax=ax, splines=True, ticks='all', patch=True)
 
 
@@ -31,26 +38,21 @@ def key_legend(ax=None,
                axis_off=True,
                equal_axes_aspect=True):
     """
+    Plot a legend with the colours of all keys. Upper-case labels are major keys, lower-case labels are minor keys.
 
     :param ax: axis to plot to or None to create
     :param sharp_flat: one of ['sharp', 'flat']; whether to use sharps or flats as accidentals
     :param location: one of ['centre', 'top', 'bottom', 'left', 'right', 'top left', 'top right', 'left small',
-    'right small']; set the default values of horizontal, label_size, fontsize, x_scale, y_scale, x_offset, y_offset
-    (providing explicit values overwrites the defaults set by location); default is 'centre' resulting in values:
-    horizontal = True
-    label_size = 0.8
-    x_scale = 1.
-    y_scale = 1.
-    x_offset = 0.5
-    y_offset = 0.5
-    fontsize = 10
+     'right small'] (default: 'top'); determines the default values of horizontal, label_size, fontsize, x_scale, y_scale,
+     x_offset, and y_offset, which can be overwritten by providing them explicitly. The values stated for them below are
+     those of 'centre'.
     :param circle_of_fifths: bool or None (default); whether to arrange keys chromatically (False) or along the circle
-    of fifths (True); if None the value is determined from the default, which can be set via set_circle_of_fifths.
+     of fifths (True); if None the value is determined from the default, which can be set via set_circle_of_fifths.
     :param horizontal: orientation of the legend: horizontal (True) or vertical False
     :param x_scale: scaling along x-direction (default: 1.)
     :param y_scale: scaling along y-direction (default: 1.)
     :param aspect: aspect ratio (default: 1.); determines the aspect ratio (width/height) of the legend elements; if
-    the x- and y-axes are not scalled equally, this can be used to retain circular legend elements
+     the x- and y-axes are not scalled equally, this can be used to retain circular legend elements
     :param x_offset: change position in x-direction (default: 0.5)
     :param y_offset: change position in y-direction (default: 0.5)
     :param palette: palette argument used in get_key_colour
@@ -73,7 +75,7 @@ def key_legend(ax=None,
     # set location specific defaults
     if location == 'centre':
         pass
-    if location == 'top':
+    elif location == 'top':
         horizontal_ = True
         y_offset_ = 1 - y_scale_ / 12
     elif location == 'bottom':
@@ -222,16 +224,33 @@ def pitch_scape_plots(scape=None,
                       axes_off=True,
                       pitch_labels="sharp",
                       **scape_plot_kwargs):
+    """
+    Plot one scape per pitch class, which shows how much weight the pitch class has in every time window. Provide either
+    `scape` and `n_samples`, or `samples` and `coords`.
+
+    :param scape: scape to plot
+    :param n_samples: resolution, the number of points in time at which windows start and end
+    :param samples: array of shape (N, 12) with the values of N windows
+    :param coords: coordinates of the N windows, see :func:`~pitchscapes.util.coords_from_times`
+    :param axes: twelve axes to plot to (default: create new figure)
+    :param prior_counts: constant to add to the values of the scape
+    :param normalise: whether to normalise the values of each window to sum to one
+    :param size: size of each plot in a new figure
+    :param axes_off: whether to hide the axes
+    :param pitch_labels: 'sharp', 'flat', a list of labels, or False for no labels
+    :param scape_plot_kwargs: passed on to :func:`scape_plot`
+    :return: figure and axes if a new figure was created, otherwise None
+    """
     if (samples is None) != (coords is None) or \
             (scape is None) != (n_samples is None) or \
             (scape is None) == (samples is None):
         raise ValueError("Please specify EITHER 'scape' and 'n_samples' OR 'samples' and 'coords'")
     # sample scape if samples are not provided
     if scape is not None:
-        positions, samples, coords = sample_pitch_scape(scape=scape,
-                                                        n_samples=n_samples,
-                                                        prior_counts=prior_counts,
-                                                        normalize=normalise)
+        _, samples, coords = sample_scape_grid(scape, n_samples)
+        samples = samples + prior_counts
+        if normalise:
+            samples = samples / samples.sum(axis=1, keepdims=True)
     # create axes if not provided
     if axes is None:
         fig, axes_ = plt.subplots(1, 12, figsize=(12 * size, size))
@@ -279,6 +298,27 @@ def key_scape_plot(scape=None,
                    xlim=(0, 1),
                    ylim=(0, 1),
                    **legend_kwargs):
+    """
+    Plot the estimated key of every time window: the horizontal axis is the center of the window, the vertical axis its
+    width. The more certain the estimate, the more opaque is the colour. Provide either `scape` and `n_samples`, or
+    `samples` and `coords`.
+
+    :param scape: scape to plot
+    :param n_samples: resolution, the number of points in time at which windows start and end
+    :param samples: array of shape (N, 12) with the pitch-class counts or distributions of N windows
+    :param coords: coordinates of the N windows, see :func:`~pitchscapes.util.coords_from_times`
+    :param ax: axes to plot to (default: create new figure)
+    :param size: size of a new figure
+    :param axis_off: whether to hide the axes
+    :param legend: whether to add a legend with the colours of the keys
+    :param circle_of_fifths: whether similar colours mean neighbours on the circle of fifths (True) or on the chromatic
+     scale (False); by default, the global setting is used, see :func:`~pitchscapes.keycolours.set_circle_of_fifths`
+    :param palette: colours to use, see :func:`~pitchscapes.keycolours.get_key_colour`
+    :param xlim: limits of the horizontal axis, where [0, 1] is the entire piece
+    :param ylim: limits of the vertical axis
+    :param legend_kwargs: passed on to :func:`key_legend`, in particular `location`
+    :return: figure and axes if a new figure was created, otherwise None
+    """
     if circle_of_fifths is None:
         circle_of_fifths = get_circle_of_fifths()
     if (samples is None) != (coords is None) or \
@@ -287,9 +327,8 @@ def key_scape_plot(scape=None,
         raise ValueError("Please specify EITHER 'scape' and 'n_samples' OR 'samples' and 'coords'")
     # sample scape if samples are not provided
     if scape is not None:
-        # plot the values as defined by the scape, i.e. do not add any (additional) prior counts
-        positions, samples, coords = sample_pitch_scape(scape=scape, n_samples=n_samples, prior_counts=0.)
-        # create axes if not provided
+        positions, samples, coords = sample_scape_grid(scape, n_samples)
+    # create axes if not provided
     if ax is None:
         fig, ax_ = plt.subplots(1, 1, figsize=(size, size))
     else:
@@ -312,11 +351,13 @@ def key_scape_plot(scape=None,
 def scape_plot_from_array(arr: np.ndarray, ax=None, times=None, check=True, coord_kwargs=None, plot_kwargs=None):
     """
     Generate a scape plot from a numpy array of values or colours.
+
     :param arr: array of values or colors; must be of shape (L,), (L, 3), or (L, 4), where L = n*(n+1)/2 for some
-    integer n; for the two dimensional versions the second dimension is interpreted as RGB or RGBA values, respectively.
+     integer n; for the two dimensional versions the second dimension is interpreted as RGB or RGBA values, respectively.
+     The values are ordered by start time and then by end time, as returned by :func:`~pitchscapes.reader.sample_scape`.
     :param ax: [optional] axis to plot to
     :param times: optional array of length n + 1 with boundaries between the time slots; if not provided n uniformly
-    spaced slots of width 1/n in [0, 1] are assumed.
+     spaced slots of width 1 in [0, n] are assumed.
     :param check: [default=True] check dimensions of arr and times.
     :param coord_kwargs: optional kwargs passed to `coords_from_times` function.
     :param plot_kwargs: optional kwargs passed to `scape_plot` function.
@@ -379,6 +420,21 @@ def compare_key_profiles(empirical,
                          normalise=True,
                          transpose_profile=True,
                          sharp_flat='sharp'):
+    """
+    Plot a pitch-class distribution next to a key profile.
+
+    :param empirical: twelve pitch-class counts or probabilities
+    :param empirical_label: label in the legend
+    :param profile: profile to compare to (default: use the profile of the estimated key)
+    :param profile_label: label in the legend
+    :param key_estimator: :class:`~pitchscapes.keyfinding.KeyEstimator` for choosing the profile
+    :param ax: axes to plot to (default: create new figure)
+    :param plot_kwargs: dict with arguments for the bar plots
+    :param normalise: whether to normalise both to sum to one
+    :param transpose_profile: if the key is estimated, transpose the profile to this key (True) or transpose the
+     distribution, so that the plot starts with the tonic (False)
+    :param sharp_flat: 'sharp' or 'flat'; how to label the pitch classes
+    """
     # get np array
     empirical = np.array(empirical)
     # get labels

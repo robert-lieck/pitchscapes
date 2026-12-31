@@ -1,11 +1,14 @@
+"""An optimiser for training that starts from an already good solution."""
 import math
 import torch
 from torch.optim import Optimizer
 
 
 class WarmAdam(Optimizer):
-    r"""
-    Modified from Adam class
+    """
+    Adam optimiser for warm starts: the learning rate starts at `init_lr` and approaches `lr`, where `lr_beta` (between 0
+    and 1) determines how slowly this happens. With `init_lr=0`, Adam gets an estimate of the size of the gradients before
+    it changes the parameters. All other parameters are those of :class:`torch.optim.Adam`.
     """
 
     def __init__(self,
@@ -88,11 +91,11 @@ class WarmAdam(Optimizer):
                 state['lr'] = group['lr_beta'] * state['lr'] + (1 - group['lr_beta']) * group['lr']
 
                 if group['weight_decay'] != 0:
-                    grad.add_(group['weight_decay'], p.data)
+                    grad.add_(p.data, alpha=group['weight_decay'])
 
                 # Decay the first and second moment running average coefficient
-                exp_avg.mul_(beta1).add_(1 - beta1, grad)
-                exp_avg_sq.mul_(beta2).addcmul_(1 - beta2, grad, grad)
+                exp_avg.mul_(beta1).add_(grad, alpha=1 - beta1)
+                exp_avg_sq.mul_(beta2).addcmul_(grad, grad, value=1 - beta2)
                 if amsgrad:
                     # Maintains the maximum of all 2nd moment running avg. till now
                     torch.max(max_exp_avg_sq, exp_avg_sq, out=max_exp_avg_sq)
@@ -103,6 +106,6 @@ class WarmAdam(Optimizer):
 
                 step_size = state['lr'] / bias_correction1
 
-                p.data.addcdiv_(-step_size, exp_avg, denom)
+                p.data.addcdiv_(exp_avg, denom, value=-step_size)
 
         return loss
