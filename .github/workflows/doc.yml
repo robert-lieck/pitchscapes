@@ -17,11 +17,15 @@ jobs:
 
       - name: generate doc
         run: |
-          pip install -e ./scapeplot -e . -e ./clustering
+          pip install -e './scapeplot[plotly]' -e . -e ./clustering
           pip install -r doc/requirements.txt
-          cd doc/
-          make html
-          make linkcheck
+          for folder in doc clustering/doc scapeplot/doc; do
+            make -C $folder html
+            make -C $folder linkcheck
+          done
+          # one website: PitchScapes at the root and the other packages in subfolders
+          cp -r clustering/doc/_build/html doc/_build/html/clustering
+          cp -r scapeplot/doc/_build/html doc/_build/html/scapeplot
 
       - name: Deploy doc
         if: github.ref == 'refs/heads/main'

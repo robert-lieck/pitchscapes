@@ -12,3 +12,7 @@ model.set_data(scapes=[rd.get_pitch_scape(file, prior_counts=1, normalise=True) 
 model.optimize()
 plot_loss(model.loss)
 ```
+
+See the [documentation](https://robert-lieck.github.io/pitchscapes/clustering/) for a quick start, a tutorial, and how to assign new pieces to clusters. The examples are in the [examples](./examples) folder.
+
+Until the packages are published, install them from the root of the repository with `pip install ./scapeplot . ./clustering`.

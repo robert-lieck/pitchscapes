@@ -73,8 +73,8 @@ def cells(n, times=None, order="top_down"):
     """
     Corners of the cell that represents each window; array of shape (n * (n + 1) / 2, 4, 2).
 
-    The corners are (left, top, right, bottom). The top corner is the (center, width) coordinate of the window itself;
-    the others are those of the windows that end one interval earlier, start one interval later, or both. The cells in the
+    The corners are (left, top, right, bottom). The top corner is the (center, width) coordinate of the window
+    itself; the others are those of the windows that end one interval earlier, start one interval later, or both. The cells in the
     bottom row are triangles and their last corner is NaN.
     """
     times = interval_boundaries(n, times)

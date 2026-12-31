@@ -4,10 +4,6 @@
 
 .. autoclass:: {{ objname }}
    :members:
-   :undoc-members:
-   :special-members:
-   :private-members:
+   :special-members: __getitem__
    :inherited-members:
    :show-inheritance:
-
-   .. autoclasstoc::

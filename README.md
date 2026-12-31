@@ -33,6 +33,6 @@ Python library to compute pitch scapes for music analysis. The implemented metho
 
 ## Getting Started
 
-Please have a look at the [Tutorial](https://robert-lieck.github.io/pitchscapes/auto_examples/plot_01_tutorial.html) and the other [examples](https://robert-lieck.github.io/pitchscapes/auto_examples/index.html) in the documentation. The tutorial guides you through all the basic functionality of reading data, plotting pitch scapes and training the unsupervised clustering model.
+Please have a look at the [Tutorial](https://robert-lieck.github.io/pitchscapes/auto_examples/plot_01_tutorial.html) and the other [examples](https://robert-lieck.github.io/pitchscapes/auto_examples/index.html) in the documentation. The tutorial guides you through all the basic functionality of reading data and plotting pitch scapes. The unsupervised clustering model has its own [tutorial](https://robert-lieck.github.io/pitchscapes/clustering/auto_examples/plot_02_tutorial.html). The [concepts page](https://robert-lieck.github.io/pitchscapes/concepts.html) explains the terms and conventions.
 
-**Note:** I tried to make the code accessible and provide some convenience functions for getting started smoothly. But there is still lots of room for better documentation and testing. Please contact me if you have any questions, are missing anything or encounter bugs!
+See [CHANGELOG.md](./CHANGELOG.md) for what has changed. Please contact me if you have any questions, are missing anything or encounter bugs!

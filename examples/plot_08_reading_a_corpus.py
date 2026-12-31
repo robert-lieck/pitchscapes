@@ -16,7 +16,6 @@ from itertools import product
 
 import matplotlib.pyplot as plt
 import numpy as np
-import torch
 from scipy.stats import entropy
 
 import pitchscapes.reader as rd
@@ -28,7 +27,7 @@ import pitchscapes.reader as rd
 # ``extract_pitchscape_for_piece`` reads a single piece using :func:`~pitchscapes.reader.sample_scape` with prior
 # counts and normalisation (see :doc:`plot_05_sample_scape`). ``read_pitchscapes_in_folder`` does this for all files
 # in a folder (optionally only including or excluding certain file extensions) and stacks the results into one data
-# set. It returns the pitch-class distributions as a torch tensor of shape Nx12, plus the file name and an index of
+# set. It returns the pitch-class distributions as an array of shape Nx12, plus the file name and an index of
 # the piece for each of the N distributions.
 
 
@@ -48,11 +47,11 @@ def read_pitchscapes_in_folder(path, n_times, include_extensions=None, exclude_e
      are considered
     :param exclude_extensions: list/tuple of file extensions to exclude (e.g. ['.txt', '.md']); if None, no files are
      excluded
-    :return: tensor of pitch-class distributions (Nx12), list of piece names and list of piece indices (both of
+    :return: array of pitch-class distributions (Nx12), list of piece names and list of piece indices (both of
      length N)
     """
     piece_names = []
-    X = np.array([])
+    X = []
     curr_piece_index = 0
     pieces_indexes = []
 
@@ -73,10 +72,10 @@ def read_pitchscapes_in_folder(path, n_times, include_extensions=None, exclude_e
         print(f"reading {file_name}")
         pitch_class_dist = extract_pitchscape_for_piece(os.path.join(path, file_name), n_times)
         pieces_indexes.extend([curr_piece_index] * len(pitch_class_dist))
-        X = np.vstack([X, pitch_class_dist]) if X.size else pitch_class_dist
+        X.append(pitch_class_dist)
         piece_names.extend([file_name] * pitch_class_dist.shape[0])
         curr_piece_index = curr_piece_index + 1
-    return torch.from_numpy(X), piece_names, pieces_indexes
+    return np.concatenate(X), piece_names, pieces_indexes
 
 
 # %%

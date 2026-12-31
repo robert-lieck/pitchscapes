@@ -13,7 +13,6 @@
 import os
 import sys
 sys.path.insert(0, os.path.abspath('../'))
-sys.path.insert(0, os.path.abspath('../clustering'))
 
 
 # -- Project information -----------------------------------------------------
@@ -35,7 +34,6 @@ extensions = [
     'sphinx.ext.autosummary',
     'sphinx.ext.viewcode',
     'sphinx_autodoc_typehints',
-    'autoclasstoc',
     'sphinx.ext.imgmath',
     'sphinx_gallery.gen_gallery',
     'sphinx.ext.intersphinx',
@@ -60,12 +58,19 @@ html_theme = "sphinx_rtd_theme"
 html_show_sourcelink = False
 # use svg in imgmath extension
 imgmath_image_format='svg'
+# include the description of the parameters of __init__ in the class documentation
+autoclass_content = 'both'
+# only document what is listed in __all__, if a module defines it
+autosummary_ignore_module_all = False
+# the documentation of the other packages is only available once it has been deployed
+linkcheck_ignore = [r'https://robert-lieck\.github\.io/pitchscapes/.*']
 # intersphinx mappings
 intersphinx_mapping = {}
 
 # example gallery: include all Python files in the examples folder (not just files starting with "plot_" as the
 # default) and order them by file name
 sphinx_gallery_conf = {
+    "remove_config_comments": True,
     "examples_dirs": "../examples",
     "gallery_dirs": "auto_examples",
     "filename_pattern": "",
@@ -75,4 +80,4 @@ sphinx_gallery_conf = {
 # Add any paths that contain custom static files (such as style sheets) here,
 # relative to this directory. They are copied after the builtin static files,
 # so a file named "default.css" will overwrite the builtin "default.css".
-html_static_path = ['_static']
+html_static_path = []

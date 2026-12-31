@@ -1,11 +1,13 @@
 API Summary
-=====================
-
+===========
 
 .. autosummary::
    :toctree: _autosummary
    :template: custom-module-template.rst
-   :recursive:
 
-   pitchscapes
-   pitchscapes_clustering
+   pitchscapes.reader
+   pitchscapes.scapes
+   pitchscapes.keyfinding
+   pitchscapes.keycolours
+   pitchscapes.plotting
+   pitchscapes.util

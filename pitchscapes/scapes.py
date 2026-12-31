@@ -664,13 +664,11 @@ class PitchScape(Scape):
     """
     Pitch-class counts, or an estimate of the pitch-class distribution, for any time window of a piece.
 
-    ===============================================  ==============================================================
-    `PitchScape(counts, times)`                      counts, weighted by duration (default)
-    `PitchScape(counts, times, normalise=True)`      relative duration of the pitch classes, where every time interval
-                                                     has the same weight, no matter how many notes it contains
-    `PitchScape(counts, times, prior_counts=1,       Bayesian estimate of the pitch-class distribution with a uniform
-    normalise=True)`                                 prior, as used in the paper (always positive)
-    ===============================================  ==============================================================
+    - ``PitchScape(counts, times=times)``: counts, weighted by duration (default)
+    - ``PitchScape(counts, times=times, normalise=True)``: relative duration of the pitch classes, where every time
+      interval has the same weight, no matter how many notes it contains
+    - ``PitchScape(counts, times=times, prior_counts=1, normalise=True)``: Bayesian estimate of the pitch-class
+      distribution with a uniform prior, as used in the paper (always positive)
 
     Example:
 

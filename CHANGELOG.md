@@ -20,6 +20,7 @@
 - `util.sample_scape_grid`, which replaces `util.sample_pitch_scape` and `reader.sample_piece`. These are deprecated because they add another prior count.
 - Colours of keys have their own module `keycolours`.
 - Training is faster, with the same results.
+- Each package has its own documentation and examples.
 
 **Fixed**
 
