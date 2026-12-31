@@ -24,6 +24,19 @@ class TestModel(TestCase):
         model.set_data(scapes=[scape_JSB, scape_LvB], n_samples=20)
         model.optimize()
 
+    def test_periodic(self):
+        positions = np.array([[0., 0.5], [1., 0.5], [0.5, 0.], [0.5, 1.]])
+        for periodic in [False, True]:
+            model = PitchScapeMixtureModel(periodic=periodic, init_noise=1.)
+            # splitting clusters must not change the function
+            split = model.new(clone=[2])
+            self.assertEqual(periodic, split.periodic)
+            values, split_values = [m.f(positions).detach().numpy() for m in [model, split]]
+            np.testing.assert_allclose(split_values[..., 1], values[..., 0], atol=1e-5)
+            # only the periodic model has the same values at the start and end
+            self.assertEqual(periodic, np.allclose(values[0], values[1]))
+            self.assertEqual(periodic, np.allclose(values[2], values[3]))
+
     def test_restore_best(self):
         np.random.seed(0)
         model = PitchScapeMixtureModel(n_clusters=1, n_center=1, n_width=1)
