@@ -24,6 +24,16 @@ class TestModel(TestCase):
         model.set_data(scapes=[scape_JSB, scape_LvB], n_samples=20)
         model.optimize()
 
+    def test_restore_best(self):
+        np.random.seed(0)
+        model = PitchScapeMixtureModel(n_clusters=1, n_center=1, n_width=1)
+        model.set_data(scapes=[PitchScape(values=np.random.gamma(0.5, size=(20, 12)), prior_counts=1, normalise=True)], n_samples=6)
+        # large steps so that the loss does not decrease monotonically
+        model.optimize(init_lr=1., final_lr=1., max_epochs=30, progress=False)
+        losses = np.array(model.loss)[:, 0]
+        self.assertGreater(losses[-1], losses.min())
+        self.assertAlmostEqual(-float(model.log_likelihood()), losses.min())
+
     def test_invalid_scapes(self):
         values = np.random.gamma(0.5, size=(20, 12))
         for kwargs in [dict(), dict(normalise=True), dict(prior_counts=1)]:
