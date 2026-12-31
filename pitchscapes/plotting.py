@@ -397,7 +397,8 @@ def key_scape_plot(scape=None,
         raise ValueError("Please specify EITHER 'scape' and 'n_samples' OR 'samples' and 'coords'")
     # sample scape if samples are not provided
     if scape is not None:
-        positions, samples, coords = sample_pitch_scape(scape=scape, n_samples=n_samples)
+        # plot the values as defined by the scape, i.e. do not add any (additional) prior counts
+        positions, samples, coords = sample_pitch_scape(scape=scape, n_samples=n_samples, prior_counts=0.)
         # create axes if not provided
     if ax is None:
         fig, ax_ = plt.subplots(1, 1, figsize=(size, size))

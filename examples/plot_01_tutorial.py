@@ -38,8 +38,10 @@ import pitchscapes.plotting as pt
 np.random.seed(0)  # make reproducible
 data_dir = '../tests/data/'
 
-scape_JSB = rd.get_pitch_scape(data_dir + 'Prelude_No_1_BWV_846_in_C_Major.mid')
-scape_LvB = rd.get_pitch_scape(data_dir + 'Sonata_No._14_Op._27_No._2_-_Ludwig_van_Beethoven.mid')
+# use the Bayesian estimate from the paper: one prior count per pitch class, normalised to a distribution
+estimate = dict(prior_counts=1, normalise=True)
+scape_JSB = rd.get_pitch_scape(data_dir + 'Prelude_No_1_BWV_846_in_C_Major.mid', **estimate)
+scape_LvB = rd.get_pitch_scape(data_dir + 'Sonata_No._14_Op._27_No._2_-_Ludwig_van_Beethoven.mid', **estimate)
 pt.key_scape_plot(scape=scape_JSB, n_samples=100, size=5)
 pt.key_scape_plot(scape=scape_LvB, n_samples=100, size=5)
 
@@ -124,7 +126,7 @@ print(f"normalised pitch counts in [{start}, {end}]:")
 print(normalised_scape[start, end])
 
 # %%
-# In a key-scape plot you wouldn't see the difference because normalisation does not affect the key estimates (values
+# In a key-scape plot you would hardly see the difference because overall normalisation does not affect the key estimates (values
 # are actually internally normalised before computing the estimates). But in the separate pitch-scape plots you can
 # see the difference if you disable the internal normalisation of the plotting function:
 
@@ -200,7 +202,7 @@ counts_JSB, times_JSB = rd.pitch_class_counts(data_dir + 'Prelude_No_1_BWV_846_i
 counts_LvB, times_LvB = rd.pitch_class_counts(data_dir + 'Sonata_No._14_Op._27_No._2_-_Ludwig_van_Beethoven.mid')
 # generate artificial pieces by cutting start/end and transposing
 n_pieces = 5
-pieces = [[PitchScape(values=np.roll(c[s:e], shift=shift, axis=1), times=t[s:e + 1])
+pieces = [[PitchScape(values=np.roll(c[s:e], shift=shift, axis=1), times=t[s:e + 1], **estimate)
            for s, e, shift in zip(np.random.randint(0, 200, n_pieces),                # random start
                                   np.random.randint(len(c) - 200, len(c), n_pieces),  # random end
                                   np.random.randint(0, 12, n_pieces))]                # random transposition

@@ -29,7 +29,7 @@ def compute():
 
     # artificial pieces (the seed also determines the model initialisation and batches below)
     np.random.seed(0)
-    scapes = [PitchScape(values=np.random.gamma(0.5, size=(20, 12))) for _ in range(4)]
+    scapes = [PitchScape(values=np.random.gamma(0.5, size=(20, 12)), prior_counts=1, normalise=True) for _ in range(4)]
 
     def train(name, model, **kwargs):
         model.set_data(scapes=scapes, n_samples=6, **kwargs)

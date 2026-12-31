@@ -67,12 +67,12 @@ def euclidean_distance(x, y, axis=None):
     return np.linalg.norm(x - y, axis=axis)
 
 
-def multi_sample_pitch_scapes(scapes, n_samples):
+def multi_sample_pitch_scapes(scapes, n_samples, **kwargs):
     positions = None
     samples = []
     coords = None
     for s in scapes:
-        positions, samp, coords = sample_pitch_scape(scape=s, n_samples=n_samples)
+        positions, samp, coords = sample_pitch_scape(scape=s, n_samples=n_samples, **kwargs)
         samples.append(samp[None, :, :])
     if positions is None or coords is None:
         raise RuntimeWarning(f"Unable to sample pitch scapes. Did you provide a non-empty list? (provided: '{scapes}')")
